@@ -20,7 +20,7 @@ part = "print"; // [print,body,cap,carabiner,assembled,exploded]
 /* [Bag Roll] */
 
 // Actual bag roll dimensions.
-roll_diameter = 33;
+roll_diameter = 38;
 roll_length = 61;
 
 // Extra space around the roll.
@@ -77,8 +77,8 @@ channel_angle = 19;
 
 // Bag outlet dimensions.
 slot_length = 35;
-slot_width = 7;
-slot_end = 11;
+slot_width = 8;
+slot_end = 12;
 
 
 /* [Attachment Eyelet] */
