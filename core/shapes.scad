@@ -22,3 +22,16 @@ module dogbone_slot(length,width,end_diameter) {
         for(s=[-1,1]) translate([0,s*(length-end_diameter)/2]) circle(d=end_diameter);
     }
 }
+
+// Round opening with tangent sides rising to a self-supporting point.
+module teardrop(diameter, slope = 1.2) {
+    radius = diameter / 2;
+    hull() {
+        circle(r = radius);
+        polygon([
+            [-radius / 2, 0],
+            [radius / 2, 0],
+            [0, radius * sqrt(1 + slope * slope)]
+        ]);
+    }
+}
