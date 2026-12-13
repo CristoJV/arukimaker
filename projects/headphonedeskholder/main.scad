@@ -3,15 +3,12 @@
     ELEVATED CRADLE EDITION
     ==========================================================
 
-    Complete standalone code.
-    Replace the entire contents of your previous OpenSCAD file.
-
     Features:
     - Elevated anatomical headphone cradle.
     - Retaining lip aligned with the desktop surface.
     - Matching inner and outer cradle curvature.
     - Reinforced upper jaw with a flat underside.
-    - Organic conical female thread housing.
+    - Straight-sided tapered female thread housing.
     - Wide printable trapezoidal screw.
     - Ergonomic hand-tightening knob.
     - Cylindrical corner relief channels.
@@ -26,16 +23,15 @@
     - Supported desktop range: 10-45 mm.
     - Headphone cradle depth: 54 mm.
     - Holder width: 55 mm.
+    - Wall thickness: 6.5 mm.
     - Screw diameter: 24 mm.
     - Thread pitch: 5 mm.
-
-    Validation:
-    - Default CSG compilation completed without warnings.
-    - Full STL rendering and physical strength are not verified.
 
     All dimensions are expressed in millimeters.
 */
 
+
+use <../../core/fasteners.scad>
 
 /* [Visualization] */
 
@@ -87,9 +83,6 @@ headband_radius = 85; // [55:1:200]
 // Height of the outer retaining lip
 lip_height = 18; // [8:1:40]
 
-// Thickness of the outer retaining lip
-lip_thickness = 5.5; // [4:0.5:12]
-
 // Outward inclination of the retaining lip
 lip_rake = 3; // [0:0.5:8]
 
@@ -109,44 +102,14 @@ cradle_transition = 6; // [3:0.5:10]
 
 /* [Structural Dimensions] */
 
-// Target minimum upper jaw thickness before local reliefs
-minimum_upper_thickness = 6.5; // [4:0.25:12]
-
-// Lower clamp jaw thickness
-lower_jaw = 8.5; // [5:0.5:15]
-
-// Vertical connecting wall thickness
-spine = 10; // [6:0.5:15]
-
-// Constant nominal cradle thickness
-cradle_thickness = 6.5; // [4:0.5:12]
-
-
-/* [Upper Jaw Curvature] */
-
-// Enable the convex upper surface
-curved_upper_jaw = true;
-
-// Match the anatomical cradle radius
-match_cradle_radius = true;
-
-// Independent upper jaw radius
-upper_jaw_radius = 110; // [55:1:250]
+// Nominal thickness of the jaws, spine, cradle, retaining lip and thread housing.
+wall_thickness = 6.5; // [4:0.5:12]
 
 
 /* [Finishing Details] */
 
 // Cylindrical corner relief radius
 relief_radius = 1.2; // [0:0.1:3]
-
-// Internal retaining bead height
-bead_height = 0.4; // [0:0.05:1.5]
-
-// Retaining bead transition length
-bead_length = 3; // [2:0.5:6]
-
-// External decorative bead height
-external_bead = 0.45; // [0:0.05:1.5]
 
 // Rounded perimeter edge radius
 edge_radius = 0.65; // [0:0.05:1.2]
@@ -160,8 +123,7 @@ flat_print_face = true;
 
 /* [Adjustable Screw Clamp] */
 
-// Custom trapezoidal thread diameter
-// This is not a standard ISO metric thread.
+// Nominal diameter shared by the male and female trapezoidal threads
 thread_diameter = 24; // [20:1:32]
 
 // Thread pitch
@@ -171,14 +133,11 @@ thread_pitch = 5; // [4:0.5:7]
 thread_depth = 1.6; // [1.2:0.1:2.4]
 
 // Radial clearance between male and female threads
-// Diametral clearance is twice this value.
+// The female crest diameter is thread_diameter plus twice this value.
 thread_clearance = 0.35; // [0.2:0.05:0.65]
 
 // Thread housing extension below the lower jaw
 boss_extension = 13; // [8:1:20]
-
-// Radial material around the female thread
-boss_wall = 5; // [4:0.5:8]
 
 // Hand knob diameter
 knob_diameter = 40; // [32:1:50]
@@ -187,7 +146,7 @@ knob_diameter = 40; // [32:1:50]
 knob_height = 9; // [7:1:15]
 
 
-/* [Organic Thread Housing] */
+/* [Thread Housing] */
 
 // Horizontal expansion of the conical reinforcement
 boss_flare = 6; // [2:0.5:12]
@@ -195,18 +154,11 @@ boss_flare = 6; // [2:0.5:12]
 // Expansion towards the decorative lateral face
 boss_side_flare = 7; // [2:0.5:12]
 
-// Extra width towards the printing face.
-// The reinforcement is trimmed flush with the holder.
+// Extra width where the housing meets the printing face.
 boss_bed_extension = 5; // [2:0.5:10]
-
-// Curvature of the conical reinforcement
-boss_curvature = 0.25; // [0:0.05:0.6]
 
 // Overlap between the housing and lower jaw
 boss_overlap = 2.5; // [1:0.5:4]
-
-// Thread housing entrance rounding
-boss_edge_radius = 0.7; // [0.2:0.1:1.5]
 
 
 /* [Rendering Quality] */
@@ -219,9 +171,6 @@ corner_steps = 6; // [4:2:16]
 
 // Rounded perimeter resolution
 edge_steps = 5; // [3:1:12]
-
-// Conical housing resolution
-boss_steps = 20; // [12:4:40]
 
 // Radial thread resolution
 thread_segments = 80; // [40:20:120]
@@ -243,26 +192,21 @@ eps = 0.03;
 
 half = width / 2;
 
-low = lower_jaw;
-
-upper_jaw =
-    minimum_upper_thickness
-    + 2 * edge_radius;
-
+jaw_end = clamp_depth + 0.65;
+lower_jaw_z = -wall_thickness;
 
 // Effective clamp opening
 
 gap =
     max_desk_thickness
     + fit_clearance
-    + 2 * (pad_thickness + bead_height);
+    + 2 * pad_thickness;
 
 
 // Actual desktop surface height
 
 desktop_top =
     gap
-    - bead_height
     - pad_thickness;
 
 
@@ -281,26 +225,16 @@ cradle_z =
 
 cradle_bottom_z =
     cradle_z
-    - cradle_thickness;
+    - wall_thickness;
 
 
-// Horizontal cradle positions
-
-front_inner =
-    -spine
-    - cradle_depth;
-
-front_outer =
-    front_inner
-    - lip_thickness;
-
-
-// Upper jaw curvature
-
-top_radius =
-    match_cradle_radius
-    ? headband_radius
-    : upper_jaw_radius;
+// The inclined lip has the same perpendicular thickness as the flat walls.
+front_inner = -wall_thickness - cradle_depth;
+lip_slope = lip_rake / lip_height;
+lip_horizontal_thickness = wall_thickness * norm([1, lip_slope]);
+front_inner_top = front_inner - lip_rake;
+front_outer_top = front_inner_top - lip_horizontal_thickness;
+front_outer_bottom = front_inner + lip_slope * wall_thickness - lip_horizontal_thickness;
 
 
 // ==========================================================
@@ -318,32 +252,27 @@ minor_r =
     - thread_depth;
 
 boss_r =
-    major_r
-    + thread_clearance
-    + boss_wall;
+    trapezoidal_thread_outer_diameter(thread_diameter, thread_clearance) / 2
+    + wall_thickness;
 
 boss_bottom =
-    -low
+    lower_jaw_z
     - boss_extension;
 
 boss_top =
-    -low
+    lower_jaw_z
     + boss_overlap;
-
-boss_height =
-    boss_top
-    - boss_bottom;
 
 thread_length =
     -boss_bottom;
 
 
-// Limit the housing expansion to the clamp envelope.
+// Leave space at the ends of the jaw for the taper, while keeping the
+// full wall at the mouth when a thicker wall fills the available space.
 
-boss_root_x = min(
-    boss_r + boss_flare,
-    screw_x - 2,
-    clamp_depth - screw_x - 2
+boss_root_x = max(
+    boss_r,
+    min(boss_r + boss_flare, screw_x - 2, clamp_depth - screw_x - 2)
 );
 
 boss_outer_y = min(
@@ -385,21 +314,20 @@ assert(
 );
 
 assert(
-    headband_radius > half
-    && top_radius > half,
+    headband_radius > half,
     "Increase the curvature radius."
 );
 
 assert(
     cradle_z > 1
-    && cradle_z < gap - bead_height - 4,
+    && cradle_z < gap - 4,
     "Adjust lip height or lip_top_offset for the selected desk range."
 );
 
 assert(
-    boss_root_x >= boss_r
+    boss_r < min(screw_x, jaw_end - screw_x)
     && boss_outer_y >= boss_r,
-    "Increase clamp depth or width, or reduce thread diameter."
+    "Increase clamp depth or width, or reduce wall thickness or thread diameter."
 );
 
 assert(
@@ -416,31 +344,25 @@ assert(
 
 assert(
     thread_clearance > 0
-    && boss_overlap < low,
+    && boss_overlap < wall_thickness,
     "Invalid thread housing dimensions."
 );
 
 assert(
     relief_radius >= 0
-    && relief_radius < min(upper_jaw, low, spine) / 2,
+    && relief_radius < wall_thickness / 2,
     "Reduce the cylindrical relief radius."
 );
 
 assert(
     edge_radius >= 0
-    && min(
-        upper_jaw,
-        low,
-        spine,
-        cradle_thickness,
-        lip_thickness
-    ) > 2 * edge_radius + 1,
+    && wall_thickness > 2 * edge_radius + 1,
     "Increase structural thickness or reduce edge radius."
 );
 
 assert(
-    knob_diameter / 2 < screw_x + spine,
-    "The hand knob must clear the connecting wall."
+    knob_diameter / 2 < screw_x + wall_thickness,
+    "The screw head must clear the connecting wall."
 );
 
 
@@ -493,204 +415,29 @@ function bezier(a, b, c, t) =
 // with the desktop when lip_top_offset is zero.
 // ==========================================================
 
-outline = concat(
+outline = [
+    // Cradle underside and the straight lower jaw.
+    [front_outer_bottom, cradle_bottom_z, 2.5 * structural_rounding],
+    [-wall_thickness, cradle_bottom_z, cradle_root_rounding],
+    [-wall_thickness, lower_jaw_z, 0],
+    [jaw_end, lower_jaw_z, 0],
 
-    [
+    // Flat surfaces facing the desk.
+    [jaw_end, 0, 1.5],
+    [0, 0, 0.3],
+    [0, gap, 0.3],
+    [jaw_end, gap, 1.5],
 
-        // Elevated lower cradle surface
+    // Upper jaw, spine and cradle top.
+    [jaw_end, gap + wall_thickness, 1.5],
+    [-wall_thickness, gap + wall_thickness, 4 * structural_rounding],
+    [-wall_thickness, cradle_z, cradle_root_rounding],
+    [front_inner, cradle_z, 4 * structural_rounding],
 
-        [
-            front_outer,
-            cradle_bottom_z,
-            2.5 * structural_rounding
-        ],
-
-        // Smooth reinforced cradle connection
-
-        [
-            -spine,
-            cradle_bottom_z,
-            cradle_root_rounding
-        ]
-
-    ],
-
-
-    // Optional vertical transition into the lower jaw
-
-    cradle_bottom_z > -cradle_thickness + 1
-
-    ? [
-
-        [
-            -spine,
-            -cradle_thickness,
-            3 * structural_rounding
-        ]
-
-    ]
-
-    : [],
-
-
-    [
-
-        // Lower clamp jaw transition
-
-        [
-            3,
-            -low,
-            3 * structural_rounding
-        ],
-
-        [
-            clamp_depth - bead_length - 2,
-            -low,
-            1.2
-        ],
-
-
-        // Lower external retaining bead
-
-        [
-            clamp_depth - 0.8,
-            -low - external_bead,
-            0.6
-        ],
-
-        [
-            clamp_depth + 0.65,
-            -low - external_bead,
-            1.2
-        ],
-
-
-        // Lower internal retaining bead
-
-        [
-            clamp_depth + 0.65,
-            bead_height,
-            1.5
-        ],
-
-        [
-            clamp_depth - bead_length,
-            bead_height,
-            1
-        ],
-
-        [
-            clamp_depth - bead_length - 2,
-            0,
-            1
-        ],
-
-
-        // Flat internal desk clamp surfaces
-
-        [0, 0, 0.3],
-
-        [0, gap, 0.3],
-
-
-        // Upper internal retaining bead
-
-        [
-            clamp_depth - bead_length - 2,
-            gap,
-            1
-        ],
-
-        [
-            clamp_depth - bead_length,
-            gap - bead_height,
-            1
-        ],
-
-        [
-            clamp_depth + 0.65,
-            gap - bead_height,
-            1.5
-        ],
-
-
-        // Upper external retaining bead
-
-        [
-            clamp_depth + 0.65,
-            gap + upper_jaw + external_bead,
-            1.5
-        ],
-
-        [
-            clamp_depth - 0.8,
-            gap + upper_jaw + external_bead,
-            0.6
-        ],
-
-        [
-            clamp_depth - bead_length - 2,
-            gap + upper_jaw,
-            1.2
-        ],
-
-
-        // Rounded upper jaw and spine connection
-
-        [
-            -spine,
-            gap + upper_jaw,
-            4 * structural_rounding
-        ],
-
-
-        // Smooth connection to the elevated cradle
-
-        [
-            -spine,
-            cradle_z,
-            cradle_root_rounding
-        ],
-
-
-        // Elevated anatomical headband support
-
-        [
-            front_inner,
-            cradle_z,
-            4 * structural_rounding
-        ],
-
-
-        // Inclined outer retaining lip
-
-        [
-            front_inner - lip_rake,
-            lip_top_z - 2,
-            1.6
-        ],
-
-
-        // Rounded retaining bead
-
-        [
-            front_inner - lip_rake + 0.6,
-            lip_top_z,
-            1.1
-        ],
-
-
-        // Exterior retaining lip aligned with the desk
-
-        [
-            front_outer - lip_rake,
-            lip_top_z,
-            2.5
-        ]
-
-    ]
-
-);
+    // Parallel faces of the inclined retaining lip.
+    [front_inner_top, lip_top_z, 1.1],
+    [front_outer_top, lip_top_z, 2.5]
+];
 
 
 // ==========================================================
@@ -715,11 +462,13 @@ function inset_vertex(i, d) =
             unit(
                 xy(outline[next(i, n)]) - p
             )
-        )
+        ),
 
+        inset = p + d * (a + b) / (1 + a * b)
     )
 
-    p + d * (a + b) / (1 + a * b);
+    // Keep the outside of the lower jaw flat across the full width.
+    p[1] == lower_jaw_z ? [inset[0], lower_jaw_z] : inset;
 
 
 // ==========================================================
@@ -750,7 +499,7 @@ function rounded_corner(p, i) =
 
     )
 
-    [
+    outline[i][2] == 0 ? [v] : [
 
         for (j = [0 : corner_steps])
 
@@ -827,7 +576,7 @@ function section(d) =
 
                         lerp(
 
-                            c[i][corner_steps],
+                            c[i][len(c[i]) - 1],
 
                             c[next(i, len(p))][0],
 
@@ -866,44 +615,13 @@ function cradle_arc(y) =
     - headband_radius;
 
 
-// ==========================================================
-// CONVEX UPPER JAW
-// ==========================================================
-//
-// The crown adds material above the upper jaw without
-// curving the internal desktop contact surface.
-// ==========================================================
-
-function upper_crown(y) =
-
-    curved_upper_jaw
-
-    ? sqrt(
-
-        top_radius * top_radius
-
-        - y * y
-
-    )
-
-    - sqrt(
-
-        top_radius * top_radius
-
-        - half * half
-
-    )
-
-    : 0;
-
-
 // Fade the cradle curvature towards the desk clamp.
 
 function cradle_weight(x) =
 
     smooth(
 
-        clamp01(-x / spine)
+        clamp01(-x / wall_thickness)
 
     );
 
@@ -916,7 +634,7 @@ function spine_zone(x) =
 
         clamp01(
 
-            (x + spine + cradle_transition)
+            (x + wall_thickness + cradle_transition)
 
             / cradle_transition
 
@@ -939,45 +657,21 @@ function spine_weight(x, z) =
 
             (z - cradle_z)
 
-            / (gap - bead_height - cradle_z)
+            / (gap - cradle_z)
 
         )
 
     );
 
-
-// Gradually introduce the upper exterior crown.
-
-function upper_crown_weight(z) =
-
-    smooth(
-
-        clamp01(
-
-            (z - gap)
-
-            / upper_jaw
-
-        )
-
-    );
-
-
-// Unified continuous surface deformation.
 
 function surface_displacement(x, y, z) =
-
-    cradle_arc(y)
-
-    * cradle_weight(x)
-
-    * spine_weight(x, z)
-
-    + upper_crown(y)
-
-    * upper_crown_weight(z)
-
-    * spine_zone(x);
+    let(
+        arc = cradle_arc(y),
+        // Keep the curved cradle junction above the flat underside at the spine.
+        spine_arc = lerp(arc, max(arc, -cradle_z + eps), spine_zone(x)),
+        height_weight = clamp01((z - lower_jaw_z) / cradle_z)
+    )
+    spine_arc * height_weight * cradle_weight(x) * spine_weight(x, z);
 
 
 // ==========================================================
@@ -1217,261 +911,42 @@ module swept_body() {
 }
 
 
-// ==========================================================
-// ORGANIC CONICAL THREAD HOUSING
-// ==========================================================
-//
-// The housing expands into the lower jaw.
-//
-// An asymmetric conical profile extends towards the
-// printing face, forming a continuous reinforcement.
-//
-// The housing is trimmed flush with the lateral face
-// to improve bed contact and reduce suspended geometry.
-// ==========================================================
-
-function flare_progress(t) =
-
-    (1 - boss_curvature) * t
-
-    + boss_curvature * t * t;
-
-
-// Smooth entrance chamfer
-
-function mouth_chamfer(t) =
-
-    boss_edge_radius <= 0
-
-    ? 0
-
-    : boss_edge_radius
-
-        * (
-
-            1
-
-            - smooth(
-
-                clamp01(
-
-                    t * boss_height
-
-                    / boss_edge_radius
-
-                )
-
-            )
-
-        );
-
-
-// Asymmetric elliptical cross-section
-
-function housing_point(t, a) =
-
+// Cut both elliptical sections at the printing face before joining them.
+// The endpoints on that face then form straight edges along the taper.
+function housing_section(top, half_steps=40, side_steps=20) =
     let(
-
-        f = flare_progress(t),
-
-        c = mouth_chamfer(t),
-
-        rx =
-
-            lerp(
-                boss_r,
-                boss_root_x,
-                f
-            )
-
-            - c,
-
-        ry =
-
-            sin(a) < 0
-
-            ? half
-
-                + boss_bed_extension
-
-                + 2 * f
-
-                - c
-
-            : lerp(
-                boss_r,
-                boss_outer_y,
-                f
-            )
-
-            - c
-
+        rx = top ? boss_root_x : boss_r,
+        ry = top ? boss_outer_y : boss_r,
+        bed_ry = half + boss_bed_extension + (top ? 2 : 0),
+        cut = asin(half / bed_ry),
+        z = top ? boss_top : boss_bottom
     )
-
-    [
-
-        rx * cos(a),
-
-        ry * sin(a),
-
-        lerp(
-            boss_bottom,
-            boss_top,
-            t
-        )
-
-    ];
-
-
-// Generate the continuous conical mesh.
-
-module organic_boss_mesh() {
-
-    n = 80;
-
-    m = boss_steps;
-
-
-    vertices = [
-
-        for (
-
-            k = [0 : m],
-
-            i = [0 : n - 1]
-
-        )
-
-            housing_point(
-
-                k / m,
-
-                360 * i / n
-
-            )
-
-    ];
-
-
-    faces = concat(
-
-        // Bottom face
-
-        [
-
-            [
-
-                for (i = [0 : n - 1])
-
-                    i
-
-            ]
-
-        ],
-
-
-        // Conical triangulated surfaces
-
-        [
-
-            for (
-
-                k = [0 : m - 1],
-
-                i = [0 : n - 1]
-
-            )
-
-                each [
-
-                    [
-
-                        k * n + i,
-
-                        (k + 1) * n + i,
-
-                        (k + 1) * n + next(i, n)
-
-                    ],
-
-                    [
-
-                        k * n + i,
-
-                        (k + 1) * n + next(i, n),
-
-                        k * n + next(i, n)
-
-                    ]
-
-                ]
-
-        ],
-
-
-        // Top face
-
-        [
-
-            [
-
-                for (i = [n - 1 : -1 : 0])
-
-                    m * n + i
-
-            ]
-
-        ]
-
+    concat(
+        [for (i = [0 : half_steps])
+            let(a = 180 * i / half_steps) [rx * cos(a), ry * sin(a), z]],
+        [for (i = [1 : side_steps - 1])
+            let(a = 180 + cut * i / side_steps) [rx * cos(a), bed_ry * sin(a), z]],
+        [[-rx * cos(cut), -half, z], [rx * cos(cut), -half, z]],
+        [for (i = [side_steps - 1 : -1 : 1])
+            let(a = -cut * i / side_steps) [rx * cos(a), bed_ry * sin(a), z]]
     );
-
-
-    polyhedron(
-
-        points = vertices,
-
-        faces = faces,
-
-        convexity = 12
-
-    );
-
-}
-
-
-// Trim the housing to the holder envelope.
 
 module threaded_boss() {
+    bottom = housing_section(false);
+    top = housing_section(true);
+    segments = len(bottom);
+    faces = concat(
+        [[for (i = [0 : segments - 1]) i]],
+        [
+            for (i = [0 : segments - 1])
+                let(j = next(i, segments))
+                each [[i, segments + i, segments + j], [i, segments + j, j]]
+        ],
+        [[for (i = [segments - 1 : -1 : 0]) segments + i]]
+    );
 
-    intersection() {
-
-        translate([screw_x, 0, 0])
-
-            organic_boss_mesh();
-
-
-        translate([
-
-            -spine,
-
-            -half,
-
-            boss_bottom - eps
-
-        ])
-
-            cube([
-
-                clamp_depth + spine + 2,
-
-                width,
-
-                boss_height + 2 * eps
-
-            ]);
-
-    }
-
+    translate([screw_x, 0, 0])
+        polyhedron(points = concat(bottom, top), faces = faces, convexity = 12);
 }
 
 
@@ -1524,303 +999,6 @@ module corner_reliefs() {
 
 
 // ==========================================================
-// PRINTABLE TRAPEZOIDAL THREAD
-// ==========================================================
-//
-// Custom coarse right-hand thread.
-//
-// Tooth profile:
-// - 18% crest.
-// - 18% root.
-// - 32% ascending flank.
-// - 32% descending flank.
-//
-// Male and female components use the same geometry.
-// Radial clearance is applied to the female thread.
-// ==========================================================
-
-function tooth(a) =
-
-    let(
-
-        t =
-
-            (a - floor(a / 360) * 360)
-
-            / 360
-
-    )
-
-    t < 0.09 || t > 0.91
-
-    ? 1
-
-    : t < 0.41
-
-        ? (0.41 - t) / 0.32
-
-        : t <= 0.59
-
-            ? 0
-
-            : (t - 0.59) / 0.32;
-
-
-// Generate a closed helical mesh.
-
-module helical_thread(
-
-    length,
-
-    radial_clearance = 0,
-
-    lead = false
-
-) {
-
-    n = thread_segments;
-
-    rings = ceil(
-
-        length
-
-        / thread_pitch
-
-        * steps_per_turn
-
-    );
-
-
-    vertices = [
-
-        for (
-
-            k = [0 : rings],
-
-            i = [0 : n - 1]
-
-        )
-
-            let(
-
-                z = length * k / rings,
-
-                a = 360 * i / n,
-
-                angle =
-
-                    a
-
-                    + 360 * z / thread_pitch,
-
-                fade =
-
-                    lead
-
-                    ? min(
-
-                        1,
-
-                        max(
-
-                            0,
-
-                            (length - z) / 1.8
-
-                        )
-
-                    )
-
-                    : 1,
-
-                r =
-
-                    minor_r
-
-                    + radial_clearance
-
-                    + thread_depth
-
-                        * tooth(a)
-
-                        * fade
-
-            )
-
-            [
-
-                r * cos(angle),
-
-                r * sin(angle),
-
-                z
-
-            ]
-
-    ];
-
-
-    faces = concat(
-
-        // Bottom face
-
-        [
-
-            [
-
-                for (i = [0 : n - 1])
-
-                    i
-
-            ]
-
-        ],
-
-
-        // Helical triangulated surfaces
-
-        [
-
-            for (
-
-                k = [0 : rings - 1],
-
-                i = [0 : n - 1]
-
-            )
-
-                each [
-
-                    [
-
-                        k * n + i,
-
-                        (k + 1) * n + i,
-
-                        (k + 1) * n + next(i, n)
-
-                    ],
-
-                    [
-
-                        k * n + i,
-
-                        (k + 1) * n + next(i, n),
-
-                        k * n + next(i, n)
-
-                    ]
-
-                ]
-
-        ],
-
-
-        // Top face
-
-        [
-
-            [
-
-                for (i = [n - 1 : -1 : 0])
-
-                    rings * n + i
-
-            ]
-
-        ]
-
-    );
-
-
-    polyhedron(
-
-        points = vertices,
-
-        faces = faces,
-
-        convexity = 20
-
-    );
-
-}
-
-
-// ==========================================================
-// FEMALE THREAD
-// ==========================================================
-//
-// Chamfered entrances facilitate screw installation.
-// ==========================================================
-
-module female_thread(length) {
-
-    // Main threaded opening
-
-    translate([0, 0, -eps])
-
-        helical_thread(
-
-            length + 2 * eps,
-
-            thread_clearance
-
-        );
-
-
-    // Lower insertion chamfer
-
-    translate([0, 0, -eps])
-
-        cylinder(
-
-            h = 1.5 + eps,
-
-            r1 =
-
-                major_r
-
-                + thread_clearance
-
-                + 0.9,
-
-            r2 =
-
-                minor_r
-
-                + thread_clearance
-
-        );
-
-
-    // Upper exit chamfer
-
-    translate([0, 0, length - 1.5])
-
-        cylinder(
-
-            h = 1.5 + eps,
-
-            r1 =
-
-                minor_r
-
-                + thread_clearance,
-
-            r2 =
-
-                major_r
-
-                + thread_clearance
-
-                + 0.9
-
-        );
-
-}
-
-
-// ==========================================================
 // COMPLETE HEADPHONE HOLDER
 // ==========================================================
 
@@ -1850,121 +1028,53 @@ module headphone_holder() {
 
         ])
 
-            female_thread(thread_length);
-
-    }
-
-}
-
-
-// ==========================================================
-// ERGONOMIC HAND KNOB
-// ==========================================================
-//
-// Rounded rotational profile with eight finger recesses.
-// The underside remains flat for upright printing.
-// ==========================================================
-
-module hand_knob() {
-
-    r = knob_diameter / 2;
-
-
-    difference() {
-
-        rotate_extrude($fn = 96)
-
-            polygon([
-
-                [0, 0],
-
-                [r - 1.5, 0],
-
-                [r - 0.7, 0.3],
-
-                [r - 0.2, 0.8],
-
-                [r, 1.5],
-
-                [r, knob_height - 1.5],
-
-                [r - 0.2, knob_height - 0.8],
-
-                [r - 0.7, knob_height - 0.3],
-
-                [r - 1.5, knob_height],
-
-                [0, knob_height]
-
-            ]);
-
-
-        // Rounded finger grip recesses
-
-        for (a = [0 : 45 : 315])
-
-            translate([
-
-                (r + 3.5) * cos(a),
-
-                (r + 3.5) * sin(a),
-
-                -eps
-
-            ])
-
-                cylinder(
-
-                    r = 5.5,
-
-                    h = knob_height + 2 * eps,
-
-                    $fn = 48
-
-                );
-
-    }
-
-}
-
-
-// ==========================================================
-// MALE CLAMPING SCREW
-// ==========================================================
-//
-// The screw is printed vertically with its knob resting
-// on the build plate.
-//
-// The last thread gradually fades into a broad contact tip.
-// ==========================================================
-
-module clamp_screw(length = shaft_length) {
-
-    union() {
-
-        hand_knob();
-
-
-        translate([
-
-            0,
-
-            0,
-
-            knob_height - eps
-
-        ])
-
-            helical_thread(
-
-                length + eps,
-
-                lead = true
-
+            trapezoidal_thread_hole(
+                thread_diameter, thread_pitch, thread_depth, thread_length,
+                radial_clearance = thread_clearance,
+                segments = thread_segments,
+                steps_per_turn = steps_per_turn,
+                overlap = eps
             );
 
     }
 
+}
+
+
+// Rounded knob with eight finger recesses and a flat printing face.
+module hand_knob() {
+    r = knob_diameter / 2;
+    difference() {
+        rotate_extrude($fn = 96)
+            polygon([
+                [0, 0],
+                [r - 1.5, 0],
+                [r - 0.7, 0.3],
+                [r - 0.2, 0.8],
+                [r, 1.5],
+                [r, knob_height - 1.5],
+                [r - 0.2, knob_height - 0.8],
+                [r - 0.7, knob_height - 0.3],
+                [r - 1.5, knob_height],
+                [0, knob_height]
+            ]);
+
+        for (a = [0 : 45 : 315])
+            translate([(r + 3.5) * cos(a), (r + 3.5) * sin(a), -eps])
+                cylinder(r = 5.5, h = knob_height + 2 * eps, $fn = 48);
+    }
+}
+
+module clamp_screw(length = shaft_length) {
+    union() {
+        hand_knob();
+        translate([0, 0, knob_height - eps])
+            trapezoidal_screw_shaft(
+                thread_diameter, thread_pitch, thread_depth, length + eps,
+                segments = thread_segments,
+                steps_per_turn = steps_per_turn
+            );
+    }
 }
 
 
@@ -1980,24 +1090,15 @@ module clamp_screw(length = shaft_length) {
 // ==========================================================
 
 module thread_test() {
-
-    h = 2 * thread_pitch;
-
-
-    difference() {
-
-        cylinder(
-
-            r = boss_r,
-
-            h = h
-
-        );
-
-        female_thread(h);
-
-    }
-
+    hex_nut(
+        thread_diameter, thread_pitch, thread_depth,
+        height = 2 * thread_pitch,
+        width = 2 * boss_r,
+        radial_clearance = thread_clearance,
+        segments = thread_segments,
+        steps_per_turn = steps_per_turn,
+        overlap = eps
+    );
 }
 
 
@@ -2145,7 +1246,7 @@ module assembled_view() {
 // Holder:
 // - Printed on its flat lateral face.
 // - Main structural profile parallel to the layers.
-// - Organic reinforcement around the threaded housing.
+// - Straight-sided reinforcement around the threaded housing.
 //
 // Screw:
 // - Printed vertically.
@@ -2158,7 +1259,7 @@ module print_layout() {
 
         max(
 
-            clamp_depth + 0.65,
+            jaw_end,
 
             screw_x + boss_root_x
 
