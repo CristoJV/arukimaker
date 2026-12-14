@@ -1,6 +1,7 @@
 use <pole-coupling.scad>
 use <branch-adapter.scad>
 use <m8-knob.scad>
+use <jaw-seat.scad>
 
 /* [Pieza] */
 
@@ -54,7 +55,10 @@ body_thickness = 14;
 edge_radius = 1; // [0:0.1:1]
 spring_thickness = 8;
 spring_slot_width = 2.45;
+// Anchura en el arranque del fondo redondeado de los dos canales.
 jaw_groove_diameter = 6;
+// Anchura de la boca de los dos canales.
+jaw_mouth_width = 9; // [9:0.1:10]
 // Material adicional en cada cara del apoyo de la mordaza corta.
 carabiner_support_extra = 1.5; // [0:0.25:2.5]
 // Material adicional en cada labio del gancho largo y en su pared exterior.
@@ -76,6 +80,12 @@ italian_taper = (italian_diameter-italian_tip_diameter)/italian_engagement;
 slot_start = [-1.48, 34.46];
 slot_end = [23.25, 65.53];
 epsilon = 0.02;
+long_jaw_angle = 50.37;
+jaw_seat_extra_depth = 1.4;
+seat_lip_extra = (jaw_mouth_width-jaw_groove_diameter)/2;
+// Desplaza las paredes exteriores solo detrás de los asientos más profundos.
+tip_back = (jaw_seat_extra_depth+0.15)*[sin(long_jaw_angle), -cos(long_jaw_angle)];
+short_back = [-jaw_seat_extra_depth, 0];
 // ISO 4017 / DIN 933 M8 × 30, 13 mm entre caras y 5,3 mm de altura nominal.
 screw_head_flats = 13;
 screw_head_height = 5.3;
@@ -109,11 +119,11 @@ spine = outline([-8.57, -1.3], [
     [31.29, 73.68],
     [[33.03, 77.1], [27.03, 83.44], [23.95, 88.08]],
     [[22.74, 90.3], [26.71, 94.04], [28.59, 93.935]],
-    [[30.45+0.4*wire_back_extra, 93.91], [33.49+wire_back_extra, 90.19],
-     [35.42+wire_back_extra, 86.43]],
-    [[37.26+wire_back_extra, 83.14], [38+0.65*wire_back_extra, 80.4],
-     [37.69+0.35*wire_back_extra, 77.35]],
-    [[37.3-0.1*wire_back_extra, 72.62], [32.41, 66.31], [28.33, 60.06]],
+    [[30.45+0.4*wire_back_extra, 93.91]+0.3*tip_back, [33.49+wire_back_extra, 90.19]+tip_back,
+     [35.42+wire_back_extra, 86.43]+tip_back],
+    [[37.26+wire_back_extra, 83.14]+tip_back, [38+0.65*wire_back_extra, 80.4]+0.7*tip_back,
+     [37.69+0.35*wire_back_extra, 77.35]+0.35*tip_back],
+    [[37.3-0.1*wire_back_extra, 72.62]+0.1*tip_back, [32.41, 66.31], [28.33, 60.06]],
     [[24.42, 54.11], [21.75, 47.98], [22.03, 42.2]],
     [[21.97, 37.61], [24.09, 31.7], [23.75, 27.77]],
     [[23.34, 22.88], [20.08, 20.25], [18.65, 16.97]],
@@ -121,14 +131,14 @@ spine = outline([-8.57, -1.3], [
 ]);
 
 // Perfil de la palma de la mordaza corta.
-short_jaw = outline([-41.44, 53.33], [
-    [[-41.38, 61.83], [-39.93, 69.98], [-38.47, 73.47]],
-    [[-38.13, 74.46], [-37.96, 74.81], [-37.01, 74.83]],
-    [[-35.28, 74.87], [-33.10, 73.75], [-31.42, 71.82]],
+short_jaw = outline([-41.44, 53.33]+short_back, [
+    [[-41.38, 61.83]+short_back, [-39.93, 69.98]+short_back, [-38.47, 73.47]+short_back],
+    [[-38.13, 74.46]+short_back, [-37.96, 74.81]+short_back, [-37.01, 74.83]+short_back],
+    [[-35.28, 74.87]+0.65*short_back, [-33.10, 73.75], [-31.42, 71.82]],
     [[-29.09, 69.19], [-28.16, 65.45], [-28.06, 61.15]],
     [[-27.94, 57.01], [-28.74, 53.34], [-30.53, 51.21]],
     [[-32.44, 48.61], [-36.41, 46.79], [-39.93, 46.81]],
-    [[-41.25, 46.82], [-41.37, 47.33], [-41.40, 49.02]]
+    [[-41.25, 46.82], [-41.37, 47.33], [-41.40, 49.02]+0.6*short_back]
 ]);
 
 // Lámina entre el diente y el gancho. La ranura separa su tramo flexible.
@@ -252,38 +262,37 @@ module spring_slot() {
 }
 
 module long_jaw_groove() {
-    angle = 50.37;
-    length = 90;
+    // El ensanche empieza en el gancho, después de la lámina flexible.
+    stations = [[0,0,1], [68,0,1], [69,0.2,1], [70,0.6,1], [71,1,1], [90,1,1]];
     translate([-16.9, 32, mid_z])
-        rotate([0, 0, angle]) {
-            rotate([0, 90, 0])
-                cylinder(d=jaw_groove_diameter, h=length);
-            translate([0, -epsilon, -jaw_groove_diameter/2])
-                cube([length, 24, jaw_groove_diameter]);
-        }
+        rotate([0, 0, long_jaw_angle])
+            rotate([90, 0, 90])
+                mirror([1, 0, 0])
+                    jaw_seat(jaw_mouth_width, jaw_groove_diameter, jaw_seat_extra_depth, stations, 24);
 }
 
 module short_jaw_groove() {
-    // Barrido redondo abierto hacia el interior de la mordaza.
-    hull()
-        for (x = [-30.06, -23], y = [46.2, 81])
-            translate([x, y, mid_z])
-                sphere(d=jaw_groove_diameter, $fn=36);
+    stations = [[43.2,0,0.03], [43.45,0,0.4], [44,0,0.7], [45,0,0.92],
+                [46.2,0,1], [49,0.65,1], [52,1,1], [81,1,1]];
+    translate([-30.06, 0, mid_z])
+        rotate([90, 0, 180])
+            jaw_seat(jaw_mouth_width, jaw_groove_diameter, jaw_seat_extra_depth, stations, 8);
 }
 
-module wire_tip_reinforcement(extra) {
+module wire_tip_reinforcement(extra, seat_extra) {
     half = body_thickness/2;
     base = half-edge_radius-0.1;
-    tip = half+extra;
+    thickening = extra+seat_extra;
+    tip = half+thickening;
     profile = outline([76, -base], [
-        [[81, -base], [83, -tip], [89, -tip]],
-        [96, -tip], [96, tip], [89, tip],
-        [[83, tip], [81, base], [76, base]]
+        [[80, -base], [81, -tip], [85, -tip]],
+        [96, -tip], [96, tip], [85, tip],
+        [[81, tip], [80, base], [76, base]]
     ]);
 
     intersection() {
-        translate([0, 0, -extra])
-            rounded_prism(spine, body_thickness+2*extra, edge_radius);
+        translate([0, 0, -thickening])
+            rounded_prism(spine, body_thickness+2*thickening, edge_radius);
         translate([-10, 0, mid_z])
             rotate([90, 0, 90])
                 linear_extrude(height=60) polygon(profile);
@@ -294,8 +303,8 @@ module long_jaw_body() {
     difference() {
         union() {
             rounded_prism(spine, body_thickness, edge_radius);
-            if (wire_lip_extra > 0)
-                wire_tip_reinforcement(wire_lip_extra);
+            if (wire_lip_extra+seat_lip_extra > 0)
+                wire_tip_reinforcement(wire_lip_extra, seat_lip_extra);
 
             translate([0, 0, mid_z-spring_thickness/2])
                 linear_extrude(height=spring_thickness)
@@ -331,10 +340,11 @@ module bridge_solid() {
 }
 
 module short_jaw_body() {
+    extra = carabiner_support_extra+seat_lip_extra;
     difference() {
         union() {
-            translate([0, 0, -carabiner_support_extra])
-                rounded_prism(short_jaw, body_thickness+2*carabiner_support_extra, edge_radius);
+            translate([0, 0, -extra])
+                rounded_prism(short_jaw, body_thickness+2*extra, edge_radius);
             bridge_solid();
         }
         short_jaw_groove();
@@ -391,7 +401,8 @@ module knob() {
 
 assert(edge_radius >= 0 && 2*edge_radius < body_thickness);
 assert(spring_thickness > 2 && spring_thickness < body_thickness);
-assert(jaw_groove_diameter > 0 && jaw_groove_diameter < spring_thickness);
+assert(jaw_groove_diameter > 0 && jaw_groove_diameter < spring_thickness && jaw_groove_diameter <= jaw_mouth_width);
+assert(jaw_mouth_width >= 9 && jaw_mouth_width <= 10, "La boca del canal debe medir entre 9 y 10 mm.");
 assert(bridge_thickness >= spring_thickness && bridge_thickness <= body_thickness);
 assert(carabiner_support_extra >= 0 && wire_lip_extra >= 0 && wire_back_extra >= 0);
 assert(eye_diameter > 0 && eye_wall > edge_radius && spring_slot_width > 0);
