@@ -49,7 +49,7 @@ Those areas describe sections near the ends of the reference mesh. The centroids
 Open [aztec-whistle-core.scad](../aztec-whistle-core.scad) and use the Customizer. All linear dimensions are in millimeters.
 
 - **`model = "solid_core"`** exports a positive pattern of the air volume. The default `solid_core_layout = "split_pair"` lays both halves cut-side down for printing. Use `half_a` or `half_b` to export one half, or `assembled` to export the complete air volume as a cutting tool for your own sculpture.
-- **`model = "inverse"`** subtracts that same air volume from the outer body. Set `inverse_layout` to `split_pair`, `half_a`, `half_b`, or `assembled`. The two print halves have flat sides and face their channels upward. For an acoustic test, seal the joint from the outside and keep the bottom opening clear.
+- **`model = "inverse"`** subtracts that same air volume from the outer body. Set `inverse_layout` to `split_pair`, `half_a`, `half_b`, or `assembled`. The two print halves have flat sides and face their channels upward. Half A has three alignment pins and half B has the mating sockets. For an acoustic test, seal the joint from the outside and keep the bottom opening clear.
 
 | Customizer group | What you can change |
 | --- | --- |
@@ -58,6 +58,7 @@ Open [aztec-whistle-core.scad](../aztec-whistle-core.scad) and use the Customize
 | **C · Collision chamber** | `collision_gap` sets the spacing along X between the facing openings. `jet_aim_offset` moves the jet vertically at the mouth of B. The cavity widens from `minimum_collision_diameter` as needed to clear both apertures. |
 | **D · Outlet bell** | `bell_throat_width`, `minimum_bell_length`, `bell_exit_length`, and `bell_exit_width` set the passage and its opening at the base. The default `rounded_pharynx` uses `forward_exit_x`, `pharynx_flare_length`, `pharynx_neck_diameter`, and `secondary_waist_depth` to shape the forward outlet. |
 | **Body** | `minimum_port_spacing` sets the minimum straight-line distance between the inlet and outlet centers. The base moves down as needed to fit the chosen outlet dimensions. |
+| **Half alignment** | `alignment_pin_diameter`, `alignment_pin_length`, and `alignment_clearance` set the fit. Use `alignment_pins` to switch the registration features on or off. |
 
 ### Combined forward-outlet prototype
 
@@ -65,15 +66,17 @@ Open [aztec-whistle-core.scad](../aztec-whistle-core.scad) and use the Customize
 
 The default combines the four changes from the development plan. D drops from C, curves beneath B, and advances to **X = +14 mm** in the raw design coordinates before opening through the flat base. B is **14 mm** wide and **8.5 mm** deep. The jet diameter is **2.4 mm**, the collision gap is **1.6 mm**, and the jet is aimed **0.3 mm above the center** of the chamber mouth. The outlet uses a **5.4 mm primary throat**, a **0.75 mm rounded secondary waist** about **11 mm** downstream, and approximately **29 mm** of curved passage from the primary throat to the outlet. [Scream acoustics development plan](scream-acoustics-plan.md)
 
-The inlet uses a smooth taper and a lightly rolled jet rim. B has rounded lip edges and a fillet at the dome's front perimeter. C uses radiused edges around its two faces. D uses continuous curves through both waists and a rounded rectangular opening with a rolled rim at the base. These changes are intended to reduce sharp flow separations and hiss. The resulting timbre remains to be measured with the printed whistle.
+The inlet uses a **4.5 mm smooth taper** and a lightly rolled jet rim. B opens from a rounded lip into a bulb with a continuous shoulder and a curved blind end. C is an ovoid plenum connecting the jet, chamber mouth, and rounded takeoff of D. The takeoff widens gradually under B and blends into the throat. D uses continuous curves through both waists and a rolled rim at the base. The outer housing and mouthpiece lip are also rounded. These changes are intended to soften flow transitions. Their effect on the sound remains to be measured with the printed whistle.
 
-The assembled mesh has **105.2 mm** between the centers of its ports, including the depth needed to clear B and fit the flare. Sampling the air volume gives a **29.1 mm** flare along the section centroids and at least **2.6 mm** of wall between D and the dome at the checked cuts below C. The rounded outlet measures **9 × 12 mm** across its widest points and opens at **Z = 0**. Both the positive core and inverse body were verified in assembled and split layouts.
+The assembled mesh has **105.3 mm** between the centers of its ports, including the depth needed to clear B and fit the flare. The curved flare is about **29 mm** long. The rounded outlet measures **9 × 12 mm** across its widest points and opens at **Z = 0**.
+
+The three registration points sit near the mouthpiece, the upper body, and the base. The default pins are **3.0 mm** in diameter and project **3.5 mm** from the seam. The blind sockets are **3.36 mm** in diameter through the straight portion, giving **0.18 mm radial clearance**, and end **0.45 mm** below the pin tips. The pin tips are rounded and the holes have flared entrances. Adjust `alignment_clearance` for the printed fit.
 
 ### Reference outlet profiles
 
 ![Sections through the plain and pharynx-inspired outlets](../res/outlet-profile-comparison.svg)
 
-To reproduce the earlier **100 mm** test geometry, select `pharynx` or `plain` and set `counterpressure_depth = 7`, `collision_gap = 1.2`, `jet_aim_offset = 0`, `pharynx_neck_diameter = 5`, and `pharynx_flare_length = 26`. Those profiles return toward the inlet as they descend to the base.
+To reproduce the earlier **100 mm** test geometry, select `pharynx` or `plain` and set `inlet_length = 64`, `taper_length = 3`, `counterpressure_depth = 7`, `collision_gap = 1.2`, `jet_aim_offset = 0`, `pharynx_neck_diameter = 5`, `pharynx_flare_length = 26`, and `alignment_pins = false`. Those profiles return toward the inlet as they descend to the base.
 
 The vocal tract shapes the spectrum of the sound made at the larynx. The corresponding experiment here puts the shaping element downstream of the jet and collision chamber. The `plain` profile has a continuous flare. The `pharynx` profile has a wider section followed by a **5 mm diameter, 3 mm long constriction** and a **26 mm final flare**. Both share the inlet, chambers, port positions, and outlet dimensions. [UNSW Voice Acoustics](https://www.phys.unsw.edu.au/jw/voice.html)
 

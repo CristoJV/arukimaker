@@ -15,12 +15,12 @@ inverse_layout = "split_pair"; // [split_pair,half_a,half_b,assembled]
 /* [A - Blowing duct] */
 
 // Straight length along the inclined inlet axis.
-inlet_length = 64; // [12:0.5:90]
+inlet_length = 62.5; // [12:0.5:90]
 inlet_diameter = 6.5; // [5:0.1:10]
 
 // Downward angle relative to the horizontal axis of chamber B.
 inlet_angle = 45; // [25:1:55]
-taper_length = 3; // [1:0.1:8]
+taper_length = 4.5; // [1:0.1:8]
 jet_diameter = 2.4; // [1.4:0.1:3.5]
 
 // The throat extends as needed to span the angled cut.
@@ -83,6 +83,16 @@ secondary_waist_depth = 0.75; // [0:0.05:1.2]
 minimum_port_spacing = 100; // [50:1:160]
 wall_thickness = 2.6; // [2:0.2:5]
 
+/* [Half alignment] */
+
+// Add three registration pins to half A and mating sockets to half B.
+alignment_pins = true;
+alignment_pin_diameter = 3; // [2.4:0.1:4.2]
+alignment_pin_length = 3.5; // [2.5:0.1:4.5]
+
+// Radial clearance per side. The socket diameter grows by twice this amount.
+alignment_clearance = 0.18; // [0.1:0.02:0.4]
+
 /* [Hidden] */
 
 $fn = 72;
@@ -91,8 +101,6 @@ mouthpiece_corner_radius = 1.5;
 inlet_rim_radius = 0.4;
 jet_rim_radius = 0.16;
 chamber_lip_radius = min(0.25, counterpressure_lip_thickness / 4);
-dome_rim_radius = min(0.4, counterpressure_depth / 4, counterpressure_diameter / 8);
-collision_rim_radius = min(0.24, collision_gap / 4);
 outlet_rim_radius = min(0.65, 0.08 * bell_exit_length, 0.08 * bell_exit_width);
 forward_outlet = outlet_profile == "rounded_pharynx";
 
@@ -107,16 +115,24 @@ inlet_center_z = jet_height + total_inlet_length * sin(inlet_angle);
 chamber_mouth_x = collision_gap;
 chamber_center_x = chamber_mouth_x + counterpressure_lip_thickness;
 chamber_radius = counterpressure_diameter / 2;
+plenum_left_x = -min(1, 0.62 * collision_gap, 0.68 * jet_length * cos(inlet_angle));
+plenum_right_x = collision_gap + min(0.32, counterpressure_lip_thickness / 3);
+plenum_center_x = (plenum_left_x + plenum_right_x) / 2;
+plenum_half_length = (plenum_right_x - plenum_left_x) / 2;
+plenum_center_z = 0.1 * jet_height;
+plenum_inlet_fraction = sqrt(1 - pow(plenum_center_x / plenum_half_length, 2));
+plenum_mouth_fraction = sqrt(1 - pow((collision_gap - plenum_center_x) / plenum_half_length, 2));
 collision_radius = max(
     minimum_collision_diameter / 2,
-    counterpressure_mouth_diameter / 2 + eps
-        + (forward_outlet ? chamber_lip_radius + collision_rim_radius : 0),
+    counterpressure_mouth_diameter / 2 + eps,
     abs(jet_height) + jet_radius / cos(inlet_angle) + 0.35,
-    forward_outlet ? abs(jet_height) + (jet_radius + jet_rim_radius) / cos(inlet_angle)
-        + collision_rim_radius + 0.05 : 0
+    forward_outlet ? (abs(jet_height - plenum_center_z) + (jet_radius + jet_rim_radius)
+        / cos(inlet_angle) + 0.06) / plenum_inlet_fraction : 0,
+    forward_outlet ? (abs(plenum_center_z) + counterpressure_mouth_diameter / 2
+        + chamber_lip_radius + 0.05) / plenum_mouth_fraction : 0
 );
 
-bell_start_z = -collision_radius / 2;
+bell_start_z = forward_outlet ? plenum_center_z - 0.42 * collision_radius : -collision_radius / 2;
 bell_center_x = forward_outlet ? forward_exit_x : chamber_mouth_x - bell_exit_length / 2;
 bell_left_x = bell_center_x - bell_exit_length / 2;
 port_offset_x = inlet_center_x - bell_center_x;
@@ -125,10 +141,11 @@ neck_approach_length = 4;
 neck_diameter = min(pharynx_neck_diameter, 0.64 * bell_exit_length, 0.64 * bell_exit_width);
 throat_width = min(bell_throat_width, 1.4 * collision_radius, bell_exit_width);
 
-takeoff_x = collision_gap / 2;
+takeoff_x = plenum_center_x;
 drop_x = min(takeoff_x, chamber_center_x - wall_thickness - collision_gap / 2);
 dome_clearance_z = min(-chamber_radius - wall_thickness, bell_start_z - 2);
-neck_blend_drop = 1.8;
+neck_blend_drop = 2;
+neck_blend_rise = 2.8;
 forward_neck_z = dome_clearance_z - neck_blend_drop;
 forward_run = forward_exit_x - drop_x;
 outlet_steps = 56;
@@ -136,7 +153,7 @@ outlet_sides = 32;
 bend_start = 0.12;
 bend_span = 0.72;
 secondary_waist_distance = 11;
-secondary_waist_half_length = 3.25;
+secondary_waist_half_length = 4.25;
 
 function unit(t) = min(1, max(0, t));
 function ease(t) = let(u = unit(t)) u * u * u * (10 - 15 * u + 6 * u * u);
@@ -177,18 +194,22 @@ flare_drop = forward_neck_z - base_z;
 // Each outlet section gives its center X, height Z, two half-widths and box blend.
 function drop_section(t) =
     let(z = blend(bell_start_z + eps, forward_neck_z, t),
-        // Complete the setback inside C's opening to clear the dome below it.
-        setback = ease((bell_start_z - z) / (3 * collision_radius / 8)),
-        clearance_blend = ease((dome_clearance_z - z) / neck_blend_drop),
+        setback = ease((bell_start_z - z) / (collision_radius / 2)),
+        left_blend = ease((dome_clearance_z + neck_blend_rise - z)
+            / (neck_blend_rise + neck_blend_drop)),
+        // The chamber-side wall opens only after the duct clears the dome.
+        right_blend = ease((dome_clearance_z - z) / neck_blend_drop),
+        left_radius = blend(collision_gap / 2, neck_diameter / 2, left_blend),
+        right_radius = blend(collision_gap / 2, neck_diameter / 2, right_blend),
         wide_y = max(throat_width / 2, 0.44 * bell_exit_width),
         drop_y = blend(throat_width / 2, wide_y, ease(t)))
-    [blend(takeoff_x, drop_x, setback), z,
-        blend(collision_gap / 2, neck_diameter / 2, clearance_blend),
-        blend(drop_y, neck_diameter / 2, clearance_blend), 1 - clearance_blend];
+    [blend(takeoff_x, drop_x, setback) + (right_radius - left_radius) / 2, z,
+        (left_radius + right_radius) / 2,
+        blend(drop_y, neck_diameter / 2, left_blend), 0.48 * (1 - left_blend)];
 
 function flare_section(t) =
     let(s = flare_path_length(flare_drop, t),
-        flare = ease((s - neck_length) / 7),
+        flare = ease((s - neck_length) / 9),
         opening = ease((t - 0.62) / 0.38),
         bulge_t = abs(s - secondary_waist_distance) / secondary_waist_half_length,
         inset = secondary_waist_depth * (1 - ease(bulge_t)),
@@ -204,7 +225,7 @@ function flare_section(t) =
         blend(forward_neck_z, base_z, t), (rx - inset / 2) * stretch, ry, opening];
 
 forward_sections = concat(
-    [for (i = [0:16]) drop_section(i / 16)],
+    [for (i = [0:24]) drop_section(i / 24)],
     [for (i = [1:outlet_steps]) flare_section(1 - pow(1 - i / outlet_steps, 1.25))],
     [[forward_exit_x, base_z - eps, bell_exit_length / 2, bell_exit_width / 2, 1]]
 );
@@ -214,9 +235,31 @@ outlet_right_x = forward_outlet ? max([for (section = forward_sections) section[
 block_left_x = min(outlet_left_x, -mouthpiece_radius * sin(inlet_angle)) - wall_thickness;
 block_right_x = max(chamber_center_x + counterpressure_depth, outlet_right_x) + wall_thickness;
 
-min_x = min(block_left_x, inlet_center_x - mouthpiece_radius * sin(inlet_angle));
-max_x = max(block_right_x, mouthpiece_radius * sin(inlet_angle));
-max_z = max(body_top_z, inlet_center_z + mouthpiece_radius * cos(inlet_angle));
+pin_radius = alignment_pin_diameter / 2;
+socket_radius = pin_radius + alignment_clearance;
+pin_root_round = 0.3;
+socket_lead_in = 0.45;
+socket_extra_depth = 0.45;
+registration_web = 0.9;
+registration_offset = socket_radius + socket_lead_in + registration_web;
+pad_radius = socket_radius + socket_lead_in + 1.3;
+inlet_pad_distance = 0.56 * total_inlet_length;
+inlet_pad_offset = inlet_diameter / 2 + registration_offset;
+registration_centers = [
+    [-inlet_pad_distance * cos(inlet_angle) + inlet_pad_offset * sin(inlet_angle),
+     jet_height + inlet_pad_distance * sin(inlet_angle) + inlet_pad_offset * cos(inlet_angle)],
+    [block_right_x - wall_thickness + registration_offset, body_top_z - pad_radius],
+    [block_left_x + wall_thickness - registration_offset, base_z + pad_radius]
+];
+body_left = alignment_pins ? min(block_left_x, min([for (p = registration_centers) p[0] - pad_radius]))
+    : block_left_x;
+body_right = alignment_pins ? max(block_right_x, max([for (p = registration_centers) p[0] + pad_radius]))
+    : block_right_x;
+body_top = alignment_pins ? max(body_top_z, max([for (p = registration_centers) p[1] + pad_radius]))
+    : body_top_z;
+min_x = min(body_left, inlet_center_x - mouthpiece_radius * sin(inlet_angle));
+max_x = max(body_right, mouthpiece_radius * sin(inlet_angle));
+max_z = max(body_top, inlet_center_z + mouthpiece_radius * cos(inlet_angle));
 height = max_z - base_z;
 clip_span = max_x - min_x + height + 2 * half_width;
 layout = model == "solid_core" ? solid_core_layout : inverse_layout;
@@ -299,28 +342,29 @@ module blowing_duct() {
         rounded_jet_exit();
 }
 
-module rounded_counterpressure_chamber() {
+module ovoid_counterpressure_chamber() {
     mouth_radius = counterpressure_mouth_diameter / 2;
     lip = counterpressure_lip_thickness;
+    shoulder_length = 0.36 * counterpressure_depth;
+    // The lip, shoulder and blind end form one continuous surface of revolution.
     revolved_x(chamber_mouth_x, concat(
         [[0, -eps], [mouth_radius + chamber_lip_radius, -eps]],
-        [for (i = [0:32])
-            let(x = lip * i / 32)
-            [mouth_radius + rim(x, chamber_lip_radius) + rim(lip - x, chamber_lip_radius), x]],
-        [[mouth_radius + chamber_lip_radius, lip + eps], [0, lip + eps]]
-    ));
-    revolved_x(chamber_center_x, concat(
-        [[0, 0]],
-        [for (i = [0:39])
-            let(angle = i * 90 / 40, x = counterpressure_depth * sin(angle))
-            [chamber_radius * cos(angle) - rim(x, dome_rim_radius), x]],
-        [[0, counterpressure_depth]]
+        [for (i = [0:12])
+            let(x = lip * i / 12)
+            [mouth_radius + rim(x, chamber_lip_radius), x]],
+        [for (i = [1:24])
+            [blend(mouth_radius, chamber_radius, ease(i / 24)), lip + shoulder_length * i / 24]],
+        [for (i = [1:39])
+            let(angle = i * 90 / 40)
+            [chamber_radius * cos(angle),
+                lip + shoulder_length + (counterpressure_depth - shoulder_length) * sin(angle)]],
+        [[0, lip + counterpressure_depth]]
     ));
 }
 
 module counterpressure_chamber() {
     if (forward_outlet) {
-        rounded_counterpressure_chamber();
+        ovoid_counterpressure_chamber();
     } else {
         cylinder_x(chamber_mouth_x - eps, counterpressure_lip_thickness + 2 * eps,
             counterpressure_mouth_diameter);
@@ -336,14 +380,9 @@ module counterpressure_chamber() {
 
 module collision_chamber() {
     if (forward_outlet) {
-        revolved_x(0, concat(
-            [[0, 0]],
-            [for (i = [0:24])
-                let(x = collision_gap * i / 24)
-                [collision_radius - rim(x, collision_rim_radius)
-                    - rim(collision_gap - x, collision_rim_radius), x]],
-            [[0, collision_gap]]
-        ));
+        translate([plenum_center_x, 0, plenum_center_z])
+            scale([plenum_half_length, collision_radius, collision_radius])
+                sphere(r = 1);
     } else {
         cylinder_x(0, collision_gap, 2 * collision_radius);
     }
@@ -422,21 +461,120 @@ module air_path() {
     outlet_bell();
 }
 
-module outer_body() {
-    intersection() {
+module chamber_housing() {
+    if (forward_outlet) {
+        r = 0.55 * wall_thickness;
+        width = block_right_x - block_left_x;
+        depth = body_top_z - base_z;
+        hull() {
+            for (x = [block_left_x+r, block_right_x-r],
+                 y = [-half_width+r, half_width-r], z = [base_z+r, body_top_z-r])
+                translate([x, y, z])
+                    sphere(r = r, $fn = 24);
+            // These inner face panels keep the base and the print faces planar.
+            translate([block_left_x+r, -half_width+r, base_z])
+                cube([width-2*r, 2*(half_width-r), depth]);
+            translate([block_left_x+r, -half_width, base_z+r])
+                cube([width-2*r, 2*half_width, depth-2*r]);
+            translate([block_left_x, -half_width+r, base_z+r])
+                cube([width, 2*(half_width-r), depth-2*r]);
+        }
+    } else {
         translate([block_left_x, -half_width, base_z])
             cube([block_right_x - block_left_x, 2 * half_width, body_top_z - base_z]);
+    }
+}
+
+module mouthpiece_slice(depth, height, inset = 0) {
+    translate([0, 0, depth - total_inlet_length])
+        linear_extrude(height = height)
+            offset(r = mouthpiece_corner_radius)
+                square([2 * (mouthpiece_radius - mouthpiece_corner_radius - inset),
+                        2 * (half_width - mouthpiece_corner_radius - inset)], center = true);
+}
+
+module outer_mouthpiece() {
+    inlet_axis() {
+        if (forward_outlet) {
+            lip_round = 0.65;
+            hull()
+                for (i = [0:7])
+                    let(depth = lip_round * i / 7)
+                    mouthpiece_slice(depth, eps, rim(depth, lip_round));
+            mouthpiece_slice(lip_round, total_inlet_length - lip_round);
+        } else {
+            mouthpiece_slice(0, total_inlet_length);
+        }
+    }
+}
+
+module registration_pad() {
+    roundover = 0.8;
+    rotate([-90, 0, 0])
+        rotate_extrude($fn = 48)
+            polygon(concat(
+                [[0, -half_width]],
+                [for (i = [0:8])
+                    let(d = roundover * i / 8)
+                    [pad_radius - rim(d, roundover), -half_width + d]],
+                [for (i = [8:-1:0])
+                    let(d = roundover * i / 8)
+                    [pad_radius - rim(d, roundover), half_width - d]],
+                [[0, half_width]]
+            ));
+}
+
+module registration_pin() {
+    tip_round = 0.6;
+    rotate([-90, 0, 0])
+        rotate_extrude($fn = 48)
+            polygon(concat(
+                [[0, -0.3], [pin_radius + pin_root_round, -0.3]],
+                [for (i = [0:8])
+                    let(d = pin_root_round * i / 8)
+                    [pin_radius + rim(d, pin_root_round), d]],
+                [for (i = [0:10])
+                    let(d = tip_round * (1 - i / 10))
+                    [pin_radius - rim(d, tip_round), alignment_pin_length - d]],
+                [[0, alignment_pin_length]]
+            ));
+}
+
+module registration_socket() {
+    depth = alignment_pin_length + socket_extra_depth;
+    bottom_round = 0.35;
+    rotate([-90, 0, 0])
+        rotate_extrude($fn = 48)
+            polygon(concat(
+                [[0, -eps], [socket_radius + socket_lead_in, -eps]],
+                [for (i = [0:10])
+                    let(d = socket_lead_in * i / 10)
+                    [socket_radius + rim(d, socket_lead_in), d]],
+                [for (i = [0:8])
+                    let(d = bottom_round * (1 - i / 8))
+                    [socket_radius - rim(d, bottom_round), depth - d]],
+                [[0, depth]]
+            ));
+}
+
+module at_registration_centers() {
+    for (p = registration_centers)
+        translate([p[0], 0, p[1]])
+            children();
+}
+
+module outer_body() {
+    intersection() {
+        chamber_housing();
         // Keep a short inlet exposed even when a wider outlet pushes the block back.
         inlet_axis()
             translate([-clip_span, -clip_span, -total_inlet_length])
                 cube([2 * clip_span, 2 * clip_span, clip_span + total_inlet_length]);
     }
-    inlet_axis()
-        translate([0, 0, -total_inlet_length])
-            linear_extrude(height = total_inlet_length)
-                offset(r = mouthpiece_corner_radius)
-                    square([2 * (mouthpiece_radius - mouthpiece_corner_radius),
-                            2 * (half_width - mouthpiece_corner_radius)], center = true);
+    outer_mouthpiece();
+    if (alignment_pins)
+        at_registration_centers()
+            registration_pad();
 }
 
 module inverse_body() {
@@ -457,17 +595,41 @@ module selected_model() {
     }
 }
 
+module cut_half(side) {
+    // Both unregistered halves share the same symmetric cut.
+    scale([1, -side, 1])
+        intersection() {
+            selected_model();
+            translate([min_x - eps, -half_width - eps, base_z - eps])
+                cube([max_x - min_x + 2 * eps, half_width + eps, height + 2 * eps]);
+        }
+}
+
+module mating_half(side) {
+    if (model == "inverse" && alignment_pins) {
+        if (side < 0) {
+            cut_half(side);
+            at_registration_centers()
+                registration_pin();
+        } else {
+            difference() {
+                cut_half(side);
+                at_registration_centers()
+                    registration_socket();
+            }
+        }
+    } else {
+        cut_half(side);
+    }
+}
+
 module print_half(side) {
     // The solid core rests on the cut. The inverse opens upward from its outer face.
     rotation_sign = model == "solid_core" ? side : -side;
     bed_offset = model == "solid_core" ? 0 : half_width;
     translate([-min_x, rotation_sign > 0 ? max_z : -base_z, bed_offset])
         rotate([90 * rotation_sign, 0, 0])
-            intersection() {
-                selected_model();
-                translate([min_x - eps, side > 0 ? 0 : -half_width - eps, base_z - eps])
-                    cube([max_x - min_x + 2 * eps, half_width + eps, height + 2 * eps]);
-            }
+            mating_half(side);
 }
 
 assert(model == "solid_core" || model == "inverse", "Choose solid_core or inverse.");
@@ -485,6 +647,9 @@ assert(minimum_port_spacing > 0 && pharynx_flare_length > eps && neck_diameter >
     "The port spacing, flare length and constriction diameter must be positive.");
 assert(!forward_outlet || (forward_run > 0 && secondary_waist_depth >= 0
     && secondary_waist_depth < neck_diameter), "The forward bend and secondary waist must leave the passage open.");
+assert(!alignment_pins || (alignment_clearance > 0 && alignment_pin_diameter > 1.2
+    && alignment_pin_length > pin_root_round + 0.6
+    && alignment_pin_length + socket_extra_depth < half_width), "The pins need a blind socket with clearance.");
 
 if (layout == "split_pair") {
     print_half(-1);
