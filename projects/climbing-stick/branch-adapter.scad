@@ -4,6 +4,9 @@ use <pole-coupling.scad>
 function branch_shoulder(bore_diameter, grip_relief, insertion) =
     insertion + bore_diameter/2 + grip_relief - 2.5 + 4;
 
+function branch_boss_face(bore_diameter, grip_relief, nut_height, nut_clearance) =
+    bore_diameter/2 + grip_relief + 3 + nut_height + nut_clearance + 5;
+
 module branch_housing(radius, seat_radius, shoulder, boss_face, boss_half_width, screw_z) {
     // Pie inclinado desde el tubo hasta el bloque de la tuerca.
     foot = radius - 5;
@@ -75,7 +78,7 @@ module branch_adapter(bore_diameter, outer_diameter, insertion, grip_relief, scr
     shoulder = branch_shoulder(bore_diameter, grip_relief, insertion);
     overlap = thread_join();
     nut_x = bore_r + 3;
-    boss_face = nut_x + nut_height + nut_clearance + 5;
+    boss_face = branch_boss_face(bore_diameter, grip_relief, nut_height, nut_clearance);
     boss_half_width = (nut_flats+nut_clearance)/(2*cos(30)) + 4;
 
     assert(grip_relief >= 0 && outer_r-bore_r >= 3, "Deja al menos 3 mm de pared en el tubo.");

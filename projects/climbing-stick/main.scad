@@ -1,9 +1,10 @@
 use <pole-coupling.scad>
 use <branch-adapter.scad>
+use <m8-knob.scad>
 
 /* [Pieza] */
 
-part = "Cabezal"; // [Cabezal,Adaptador,Conjunto,Calibre]
+part = "Cabezal"; // [Cabezal,Adaptador,Pomo,Conjunto,Calibre]
 
 /* [Cabezal y rosca italiana] */
 
@@ -34,6 +35,13 @@ nut_flats = 13;
 nut_height = 6.5;
 nut_clearance = 0.45;
 
+/* [Pomo M8] */
+
+knob_diameter = 36;
+knob_height = 12;
+knob_clearance = 0.30; // [0.15:0.05:0.65]
+knob_retention = 0.30; // [0:0.05:0.45]
+
 /* [Ojal] */
 
 eye_diameter = 14.6;
@@ -47,6 +55,11 @@ edge_radius = 1; // [0:0.1:1]
 spring_thickness = 8;
 spring_slot_width = 2.45;
 jaw_groove_diameter = 6;
+// Material adicional en cada cara del apoyo de la mordaza corta.
+carabiner_support_extra = 1.5; // [0:0.25:2.5]
+// Material adicional en cada labio del gancho largo y en su pared exterior.
+wire_lip_extra = 1.2; // [0:0.2:2]
+wire_back_extra = 0.8; // [0:0.2:1.6]
 
 // La transición hacia la mordaza corta conserva el espesor de su lámina.
 bridge_thickness = 12.5; // [8:0.5:14]
@@ -56,11 +69,17 @@ bridge_thickness = 12.5; // [8:0.5:14]
 $fn = 72;
 mid_z = body_thickness / 2;
 collar_face = -italian_engagement - 6;
+// Retrae el pie del cuerpo para que su canto termine dentro del collar.
+spine_heel = min(17.38, sqrt(pow(collar_diameter/2, 2)-pow(mid_z, 2))-0.45);
 axial_clearance = 0.7;
 italian_taper = (italian_diameter-italian_tip_diameter)/italian_engagement;
 slot_start = [-1.48, 34.46];
 slot_end = [23.25, 65.53];
 epsilon = 0.02;
+// ISO 4017 / DIN 933 M8 × 30, 13 mm entre caras y 5,3 mm de altura nominal.
+screw_head_flats = 13;
+screw_head_height = 5.3;
+knob_recess_depth = 4.6;
 
 // X se centra en el alojamiento, Y sigue el eje del palo y Z mide el espesor.
 // Cada tramo del perfil es una recta [x,y] o una cúbica [control1,control2,fin].
@@ -90,13 +109,15 @@ spine = outline([-8.57, -1.3], [
     [31.29, 73.68],
     [[33.03, 77.1], [27.03, 83.44], [23.95, 88.08]],
     [[22.74, 90.3], [26.71, 94.04], [28.59, 93.935]],
-    [[30.45, 93.91], [33.49, 90.19], [35.42, 86.43]],
-    [[37.26, 83.14], [38, 80.4], [37.69, 77.35]],
-    [[37.3, 72.62], [32.41, 66.31], [28.33, 60.06]],
+    [[30.45+0.4*wire_back_extra, 93.91], [33.49+wire_back_extra, 90.19],
+     [35.42+wire_back_extra, 86.43]],
+    [[37.26+wire_back_extra, 83.14], [38+0.65*wire_back_extra, 80.4],
+     [37.69+0.35*wire_back_extra, 77.35]],
+    [[37.3-0.1*wire_back_extra, 72.62], [32.41, 66.31], [28.33, 60.06]],
     [[24.42, 54.11], [21.75, 47.98], [22.03, 42.2]],
     [[21.97, 37.61], [24.09, 31.7], [23.75, 27.77]],
     [[23.34, 22.88], [20.08, 20.25], [18.65, 16.97]],
-    [[16.48, 12.39], [17.39, 5.95], [17.38, -1.3]]
+    [[16.54, 12.21], [spine_heel, 4.25], [spine_heel, -1.3]]
 ]);
 
 // Perfil de la palma de la mordaza corta.
@@ -250,10 +271,31 @@ module short_jaw_groove() {
                 sphere(d=jaw_groove_diameter, $fn=36);
 }
 
+module wire_tip_reinforcement(extra) {
+    half = body_thickness/2;
+    base = half-edge_radius-0.1;
+    tip = half+extra;
+    profile = outline([76, -base], [
+        [[81, -base], [83, -tip], [89, -tip]],
+        [96, -tip], [96, tip], [89, tip],
+        [[83, tip], [81, base], [76, base]]
+    ]);
+
+    intersection() {
+        translate([0, 0, -extra])
+            rounded_prism(spine, body_thickness+2*extra, edge_radius);
+        translate([-10, 0, mid_z])
+            rotate([90, 0, 90])
+                linear_extrude(height=60) polygon(profile);
+    }
+}
+
 module long_jaw_body() {
     difference() {
         union() {
             rounded_prism(spine, body_thickness, edge_radius);
+            if (wire_lip_extra > 0)
+                wire_tip_reinforcement(wire_lip_extra);
 
             translate([0, 0, mid_z-spring_thickness/2])
                 linear_extrude(height=spring_thickness)
@@ -291,7 +333,8 @@ module bridge_solid() {
 module short_jaw_body() {
     difference() {
         union() {
-            rounded_prism(short_jaw, body_thickness, edge_radius);
+            translate([0, 0, -carabiner_support_extra])
+                rounded_prism(short_jaw, body_thickness+2*carabiner_support_extra, edge_radius);
             bridge_solid();
         }
         short_jaw_groove();
@@ -341,28 +384,42 @@ module adapter() {
         italian_diameter, italian_pitch, italian_depth, italian_engagement, italian_taper);
 }
 
+module knob() {
+    m8_knob(knob_diameter, knob_height, screw_head_flats,
+        knob_recess_depth, knob_clearance, knob_retention);
+}
+
 assert(edge_radius >= 0 && 2*edge_radius < body_thickness);
 assert(spring_thickness > 2 && spring_thickness < body_thickness);
 assert(jaw_groove_diameter > 0 && jaw_groove_diameter < spring_thickness);
 assert(bridge_thickness >= spring_thickness && bridge_thickness <= body_thickness);
+assert(carabiner_support_extra >= 0 && wire_lip_extra >= 0 && wire_back_extra >= 0);
 assert(eye_diameter > 0 && eye_wall > edge_radius && spring_slot_width > 0);
 assert(italian_clearance >= 0 && italian_engagement >= 2*italian_pitch);
 assert(italian_tip_diameter <= italian_diameter && italian_tip_diameter > 2*italian_depth+5);
-assert(collar_diameter >= italian_diameter+2*italian_clearance+6,
-    "Deja al menos 3 mm de pared alrededor de la rosca italiana.");
+assert(collar_diameter > body_thickness && collar_diameter >= italian_diameter+2*italian_clearance+6,
+    "El collar debe cubrir el espesor del cuerpo y dejar 3 mm de pared alrededor de la rosca.");
 
 if (part == "Cabezal") {
     translate([0, mid_z, -collar_face])
         rotate([90, 0, 0]) climbing_stick();
 } else if (part == "Adaptador") {
     adapter();
+} else if (part == "Pomo") {
+    knob();
 } else if (part == "Calibre") {
     italian_gauge(italian_diameter, italian_pitch, italian_depth,
         italian_engagement, italian_clearance, italian_taper);
 } else if (part == "Conjunto") {
     color("#465F7B") climbing_stick();
-    color("#CA8444") along_pole()
-        translate([0, 0, -branch_shoulder(branch_diameter, grip_relief, branch_insertion)]) adapter();
+    along_pole()
+        translate([0, 0, -branch_shoulder(branch_diameter, grip_relief, branch_insertion)]) {
+            color("#CA8444") adapter();
+            boss = branch_boss_face(branch_diameter, grip_relief, nut_height, nut_clearance);
+            color("#465F7B")
+                translate([boss+screw_head_height-knob_recess_depth+knob_height, 0, screw_offset])
+                    rotate([0, -90, 0]) knob();
+        }
 } else {
-    assert(false, "Selecciona Cabezal, Adaptador, Conjunto o Calibre.");
+    assert(false, "Selecciona Cabezal, Adaptador, Pomo, Conjunto o Calibre.");
 }
