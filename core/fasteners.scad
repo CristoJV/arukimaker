@@ -11,8 +11,9 @@ function _thread_tooth(angle) =
     t <= 0.59 ? 0 : (t - 0.59) / 0.32;
 
 module _trapezoidal_thread(diameter, pitch, depth, length,
-                          segments, steps_per_turn, tip_length=0) {
-    assert(diameter > 2 * depth && depth > 0 && pitch > 0 && length > 0,
+                          segments, steps_per_turn, tip_length=0, profile=undef, diameter_drop=0) {
+    assert(diameter_drop >= 0 && diameter - diameter_drop > 2 * depth
+        && depth > 0 && pitch > 0 && length > 0,
         "Invalid trapezoidal thread dimensions.");
     assert(segments >= 6 && segments == floor(segments) && steps_per_turn >= 4
         && steps_per_turn == floor(steps_per_turn), "Invalid thread resolution.");
@@ -27,7 +28,10 @@ module _trapezoidal_thread(diameter, pitch, depth, length,
                 profile_angle = 360 * i / segments,
                 angle = profile_angle + 360 * z / pitch,
                 fade = tip_length > 0 ? min(1, (length - z) / tip_length) : 1,
-                radius = root_radius + depth * _thread_tooth(profile_angle) * fade
+                tooth = is_undef(profile)
+                    ? _thread_tooth(profile_angle)
+                    : lookup(profile_angle / 360, profile),
+                radius = root_radius - diameter_drop * ring / (2 * rings) + depth * tooth * fade
             )
             [radius * cos(angle), radius * sin(angle), z]
     ];
@@ -73,9 +77,13 @@ module trapezoidal_thread_hole(diameter, pitch, depth, length,
 }
 
 // Male thread from Z=0 to Z=length. The last tip_length mm taper to the root.
+// Optional profile points give the fraction of a turn and the fraction of depth.
+// diameter_drop reduces the crest and root diameters equally over the shaft length.
 module trapezoidal_screw_shaft(diameter, pitch, depth, length,
-                              tip_length=1.8, segments=80, steps_per_turn=32) {
-    _trapezoidal_thread(diameter, pitch, depth, length, segments, steps_per_turn, tip_length);
+                              tip_length=1.8, segments=80, steps_per_turn=32,
+                              profile=undef, diameter_drop=0) {
+    _trapezoidal_thread(diameter, pitch, depth, length, segments, steps_per_turn,
+        tip_length, profile, diameter_drop);
 }
 
 // The head rests at Z=0. Length measures the exposed shaft above the head.

@@ -1,9 +1,44 @@
-/* [Alojamiento y ojal] */
+use <pole-coupling.scad>
+use <branch-adapter.scad>
 
-// Alojamiento ciego del palo. Medidas en milímetros.
-socket_diameter = 10;
-socket_depth = 20;
+/* [Pieza] */
+
+part = "Cabezal"; // [Cabezal,Adaptador,Conjunto,Calibre]
+
+/* [Cabezal y rosca italiana] */
+
+collar_diameter = 32;
+
+// Dimensiones de la sección Italie en FR2825653A1.
+// https://patents.google.com/patent/FR2825653A1/fr
+italian_diameter = 21;
+italian_tip_diameter = 19;
+italian_pitch = 4;
+italian_depth = 1;
+italian_engagement = 22;
+italian_clearance = 0.35; // [0.15:0.05:0.60]
+
+/* [Adaptador para ramas] */
+
+// Diámetro libre en las crestas del relieve.
+branch_diameter = 28;
+adapter_diameter = 38;
+branch_insertion = 48;
+grip_relief = 0.8;
+screw_offset = 27.5;
+
+/* [Herraje M8] */
+
+screw_hole_diameter = 8.6;
+nut_flats = 13;
+nut_height = 6.5;
+nut_clearance = 0.45;
+
+/* [Ojal] */
+
 eye_diameter = 14.6;
+eye_wall = 4.2;
+eye_center = [-26, 18];
 
 /* [Cuerpo y mordazas] */
 
@@ -13,23 +48,21 @@ spring_thickness = 8;
 spring_slot_width = 2.45;
 jaw_groove_diameter = 6;
 
-/* [Refuerzo para PETG] */
-
-// Espesor adicional del puente donde es más fino. Disminuye hacia la mordaza.
-bridge_extra = 1.6; // [0:0.2:3]
-// Alcance de la nervadura lateral del alojamiento. 0 la desactiva.
-socket_rib_extra = 1.5; // [0:0.25:2.5]
+// La transición hacia la mordaza corta conserva el espesor de su lámina.
+bridge_thickness = 12.5; // [8:0.5:14]
 
 /* [Hidden] */
 
 $fn = 72;
 mid_z = body_thickness / 2;
-eye_center = [9.5, 30.1];
+collar_face = -italian_engagement - 6;
+axial_clearance = 0.7;
+italian_taper = (italian_diameter-italian_tip_diameter)/italian_engagement;
 slot_start = [-1.48, 34.46];
 slot_end = [23.25, 65.53];
 epsilon = 0.02;
 
-// X se centra en el alojamiento, Y empieza en su boca y Z en la cama.
+// X se centra en el alojamiento, Y sigue el eje del palo y Z mide el espesor.
 // Cada tramo del perfil es una recta [x,y] o una cúbica [control1,control2,fin].
 function cubic(a, b, c, d, t) =
     (1-t)*(1-t)*(1-t)*a + 3*(1-t)*(1-t)*t*b + 3*(1-t)*t*t*c + t*t*t*d;
@@ -106,22 +139,16 @@ bridge = outline([-8.22, 0], [
     [-6.4, 0]
 ]);
 
-// Contorno y espesor desacoplados para ajustar el brazo en la dirección Z.
-bridge_height = outline([-0.1, -1.35], [
-    [2, -1.42],
-    [8, -1.42 - bridge_extra/2],
-    [[15, -1.42 - bridge_extra/2], [18, -1.53 - bridge_extra/2], [22, -1.82 - bridge_extra/2]],
-    [[26, -2.12 - 0.42*bridge_extra], [30.4, -2.99 - 0.24*bridge_extra],
-     [33.5, -spring_thickness/2]],
-    [62, -spring_thickness/2],
-    [62, spring_thickness/2],
-    [33.5, spring_thickness/2],
-    [[30.4, 2.99 + 0.24*bridge_extra], [26, 2.12 + 0.42*bridge_extra],
-     [22, 1.82 + bridge_extra/2]],
-    [[18, 1.53 + bridge_extra/2], [15, 1.42 + bridge_extra/2], [8, 1.42 + bridge_extra/2]],
-    [2, 1.42],
-    [-0.1, 1.35]
-]);
+// El centro del puente mantiene el espesor nominal y se estrecha en las mordazas.
+function bridge_envelope(start, full, thin, end) =
+    let(half = bridge_thickness/2, tip = spring_thickness/2, span = thin-full)
+    outline([start, -half], [
+        [full, -half],
+        [[full+span/3, -half], [thin-span/3, -tip], [thin, -tip]],
+        [end, -tip], [end, tip], [thin, tip],
+        [[thin-span/3, tip], [full+span/3, half], [full, half]],
+        [start, half]
+    ]);
 
 grip_pads = [
     [[6.75, 63.66], [8, 65.18], [11.88, 61.97], [9.49, 59.09]],
@@ -172,20 +199,26 @@ module rounded_prism(profile, height, radius) {
 module eye_cut() {
     r = eye_diameter/2;
     rim = quarter_round(edge_radius);
-    translate(eye_center)
+    translate([eye_center.x, eye_center.y, mid_z-bridge_thickness/2])
         rotate_extrude()
             polygon(concat(
-                [[0, -epsilon], [r+edge_radius, -epsilon]],
+                [[0, -body_thickness], [r+edge_radius, -body_thickness]],
                 [for (p = rim) [r+p.x, p.y]],
-                [for (i = [len(rim)-1:-1:0]) [r+rim[i].x, body_thickness-rim[i].y]],
-                [[r+edge_radius, body_thickness+epsilon], [0, body_thickness+epsilon]]
+                [for (i = [len(rim)-1:-1:0]) [r+rim[i].x, bridge_thickness-rim[i].y]],
+                [[r+edge_radius, 2*body_thickness], [0, 2*body_thickness]]
             ));
 }
 
-module socket_cut() {
-    translate([0, -epsilon, mid_z])
-        rotate([-90, 0, 0])
-            cylinder(d=socket_diameter, h=socket_depth+epsilon);
+module carry_eye() {
+    translate([eye_center.x, eye_center.y, mid_z-bridge_thickness/2])
+        linear_extrude(height=bridge_thickness)
+            hull() {
+                circle(d=eye_diameter+2*eye_wall);
+                for (x = [-6.5, 6.5])
+                    translate([x, 9.5]) circle(r=3.5);
+                // El pie del ojal nace en el collar al imprimir el cabezal de pie.
+                translate([4-collar_diameter/2-eye_center.x, -11-eye_center.y]) circle(r=3);
+            }
 }
 
 module spring_slot() {
@@ -240,20 +273,18 @@ module long_jaw_body() {
 
 module bridge_solid() {
     intersection() {
-        translate([0, 0, mid_z-spring_thickness/2])
-            linear_extrude(height=spring_thickness)
-                polygon(bridge);
+        translate([0, 0, mid_z-bridge_thickness/2])
+            linear_extrude(height=bridge_thickness) polygon(bridge);
 
-        union() {
-            translate([-43, 0, mid_z])
-                rotate([90, 0, 90])
-                    linear_extrude(height=41)
-                        polygon(bridge_height);
+        translate([-43, 0, mid_z])
+            rotate([90, 0, 90])
+                linear_extrude(height=41)
+                    polygon(bridge_envelope(-1, 32, 45, 62));
 
-            // El extremo libre conserva todo el espesor de la lámina.
-            translate([-43, 0, mid_z-spring_thickness/2-epsilon])
-                cube([9.91, 62, spring_thickness+2*epsilon]);
-        }
+        translate([0, 62, mid_z])
+            rotate([90, 0, 0])
+                linear_extrude(height=63)
+                    polygon(bridge_envelope(-5, -29, -35, -43));
     }
 }
 
@@ -267,16 +298,26 @@ module short_jaw_body() {
     }
 }
 
-module socket_rib(extra) {
-    hull()
-        for (station = [
-            [[-8, 3.8, mid_z], [1.1, 2.4, 0.27*body_thickness]],
-            [[-9.45, 12.5, mid_z], [0.85+extra, 7.2, 0.18*body_thickness+extra]],
-            [[-8.5, 22, mid_z], [2, 4, 0.28*body_thickness+0.4*extra]]
-        ])
-            translate(station[0])
-                scale(station[1])
-                    sphere(r=1, $fn=28);
+module along_pole() {
+    translate([0, collar_face, mid_z])
+        rotate([-90, 0, 0]) children();
+}
+
+module collar() {
+    base = italian_engagement;
+    along_pole() {
+        cylinder(d1=collar_diameter-1.6, d2=collar_diameter, h=1);
+        translate([0, 0, 1-epsilon])
+            cylinder(d=collar_diameter, h=base-1+2*epsilon);
+        hull() {
+            translate([0, 0, base])
+                cylinder(d=collar_diameter, h=epsilon);
+            translate([2.5, 0, 16-collar_face])
+                linear_extrude(height=epsilon)
+                    offset(r=1.5)
+                        square([23, body_thickness-3.6], center=true);
+        }
+    }
 }
 
 module climbing_stick() {
@@ -284,20 +325,44 @@ module climbing_stick() {
         union() {
             long_jaw_body();
             short_jaw_body();
-            if (socket_rib_extra > 0)
-                socket_rib(socket_rib_extra);
+            carry_eye();
+            collar();
         }
-        translate([-50, -3, -epsilon])
-            cube([100, 3, body_thickness+2*epsilon]);
-        socket_cut();
+        along_pole()
+            pole_recess(italian_diameter, italian_pitch, italian_depth,
+                italian_engagement+axial_clearance, italian_clearance, taper=italian_taper);
         eye_cut();
     }
+}
+
+module adapter() {
+    branch_adapter(branch_diameter, adapter_diameter, branch_insertion, grip_relief, screw_offset,
+        screw_hole_diameter, nut_flats, nut_height, nut_clearance, collar_diameter,
+        italian_diameter, italian_pitch, italian_depth, italian_engagement, italian_taper);
 }
 
 assert(edge_radius >= 0 && 2*edge_radius < body_thickness);
 assert(spring_thickness > 2 && spring_thickness < body_thickness);
 assert(jaw_groove_diameter > 0 && jaw_groove_diameter < spring_thickness);
-assert(socket_diameter > 0 && socket_diameter < body_thickness && socket_depth > 0);
-assert(eye_diameter > 0 && spring_slot_width > 0);
-assert(bridge_extra >= 0 && socket_rib_extra >= 0);
-climbing_stick();
+assert(bridge_thickness >= spring_thickness && bridge_thickness <= body_thickness);
+assert(eye_diameter > 0 && eye_wall > edge_radius && spring_slot_width > 0);
+assert(italian_clearance >= 0 && italian_engagement >= 2*italian_pitch);
+assert(italian_tip_diameter <= italian_diameter && italian_tip_diameter > 2*italian_depth+5);
+assert(collar_diameter >= italian_diameter+2*italian_clearance+6,
+    "Deja al menos 3 mm de pared alrededor de la rosca italiana.");
+
+if (part == "Cabezal") {
+    translate([0, mid_z, -collar_face])
+        rotate([90, 0, 0]) climbing_stick();
+} else if (part == "Adaptador") {
+    adapter();
+} else if (part == "Calibre") {
+    italian_gauge(italian_diameter, italian_pitch, italian_depth,
+        italian_engagement, italian_clearance, italian_taper);
+} else if (part == "Conjunto") {
+    color("#465F7B") climbing_stick();
+    color("#CA8444") along_pole()
+        translate([0, 0, -branch_shoulder(branch_diameter, grip_relief, branch_insertion)]) adapter();
+} else {
+    assert(false, "Selecciona Cabezal, Adaptador, Conjunto o Calibre.");
+}
