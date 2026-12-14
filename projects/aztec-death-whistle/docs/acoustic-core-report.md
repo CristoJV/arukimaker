@@ -48,7 +48,7 @@ Those areas describe sections near the ends of the reference mesh. To size the j
 
 Open [aztec-whistle-core.scad](../aztec-whistle-core.scad) and use the Customizer. All linear dimensions are in millimeters.
 
-- **`model = "solid_core"`** exports the complete solid air volume bounded by the mouthpiece and the base opening. Use it as a positive pattern or as a cutting volume in your own sculpture.
+- **`model = "solid_core"`** exports a positive pattern of the air volume. The default `solid_core_layout = "split_pair"` lays both halves cut-side down for printing. Use `half_a` or `half_b` to export one half, or `assembled` to export the complete air volume as a cutting tool for your own sculpture.
 - **`model = "inverse"`** subtracts that same air volume from the outer body. Set `inverse_layout` to `split_pair`, `half_a`, `half_b`, or `assembled`. The two print halves have flat sides and face their channels upward. For an acoustic test, seal the joint from the outside and keep the bottom opening clear.
 
 | Customizer group | What you can change |

@@ -6,6 +6,9 @@
 // Export the air volume itself or the whistle body with that volume subtracted.
 model = "inverse"; // [solid_core,inverse]
 
+// Print the solid core cut-side down, or export the whole air volume.
+solid_core_layout = "split_pair"; // [split_pair,half_a,half_b,assembled]
+
 // Placement of the inverse body.
 inverse_layout = "split_pair"; // [split_pair,half_a,half_b,assembled]
 
@@ -95,6 +98,7 @@ max_z = max(body_top_z, jet_height + total_inlet_length * sin(inlet_angle)
     + mouthpiece_radius * cos(inlet_angle));
 height = max_z - base_z;
 clip_span = max_x - min_x + height + 2 * half_width;
+layout = model == "solid_core" ? solid_core_layout : inverse_layout;
 
 module cylinder_x(x, length, diameter) {
     translate([x, 0, 0])
@@ -183,11 +187,25 @@ module inverse_body() {
     }
 }
 
+module selected_model() {
+    if (model == "solid_core") {
+        intersection() {
+            outer_body();
+            air_path();
+        }
+    } else {
+        inverse_body();
+    }
+}
+
 module print_half(side) {
-    translate([-min_x, side > 0 ? -base_z : max_z, half_width])
-        rotate([-90 * side, 0, 0])
+    // The solid core rests on the cut. The inverse opens upward from its outer face.
+    rotation_sign = model == "solid_core" ? side : -side;
+    bed_offset = model == "solid_core" ? 0 : half_width;
+    translate([-min_x, rotation_sign > 0 ? max_z : -base_z, bed_offset])
+        rotate([90 * rotation_sign, 0, 0])
             intersection() {
-                inverse_body();
+                selected_model();
                 translate([min_x - eps, side > 0 ? 0 : -half_width - eps, base_z - eps])
                     cube([max_x - min_x + 2 * eps, half_width + eps, height + 2 * eps]);
             }
@@ -203,22 +221,16 @@ assert(collision_gap > eps && bell_exit_length >= collision_gap,
     "The collision gap must be positive and fit within the outlet length.");
 assert(throat_width > 0 && minimum_bell_length > 0, "The outlet needs a positive width and length.");
 
-if (model == "solid_core") {
-    translate([-min_x, 0, -base_z])
-        intersection() {
-            outer_body();
-            air_path();
-        }
-} else if (inverse_layout == "split_pair") {
+if (layout == "split_pair") {
     print_half(-1);
     translate([0, height + 5, 0])
         print_half(1);
-} else if (inverse_layout == "half_a") {
+} else if (layout == "half_a") {
     print_half(-1);
-} else if (inverse_layout == "half_b") {
+} else if (layout == "half_b") {
     print_half(1);
 } else {
-    assert(inverse_layout == "assembled", "Choose an inverse layout from the Customizer.");
+    assert(layout == "assembled", "Choose a layout from the Customizer.");
     translate([-min_x, 0, -base_z])
-        inverse_body();
+        selected_model();
 }
