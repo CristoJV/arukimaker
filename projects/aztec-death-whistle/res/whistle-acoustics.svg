@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="550" viewBox="0 0 1060 550" role="img" aria-labelledby="title description">
+  <title id="title">Acoustic principle of the skull whistle</title>
+  <desc id="description">The jet leaves the constriction and crosses a collision zone facing the blind counterpressure chamber. The outlet bell connects the collision zone to the outside.</desc>
+  <defs>
+    <path id="volumen-aire" d="M108 270 H271 Q316 270 348 292 H411 C419 243 454 218 489 195 Q516 177 533 154 L545 119 H641 Q634 184 559 228 Q518 254 492 294 C530 274 579 283 617 304 C673 333 684 382 660 420 C636 457 573 471 525 444 C492 425 476 380 465 355 Q451 330 411 324 H348 Q314 348 271 348 H108 Z"/>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" viewBox="0 0 8 8">
+      <path d="M1 1 L7 4 L1 7" fill="none" stroke="#006e86" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrow-purple" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" viewBox="0 0 8 8">
+      <path d="M1 1 L7 4 L1 7" fill="none" stroke="#674687" stroke-width="1.5"/>
+    </marker>
+  </defs>
+  <style>
+    text {font-family: system-ui, sans-serif; fill: #183143}
+    .title {font-size: 30px; font-weight: 700}
+    .subtitle {font-size: 16px; fill: #526371}
+    .label {font-size: 18px; font-weight: 650}
+    .note {font-size: 14px; fill: #526371}
+    .leader {fill: none; stroke: #495e6d; stroke-width: 1.5}
+  </style>
+  <rect width="1060" height="550" fill="#ffffff"/>
+  <text class="title" x="30" y="46">How the whistle produces sound</text>
+  <text class="subtitle" x="30" y="74">Functional schematic · illustrative proportions</text>
+
+  <use href="#volumen-aire" fill="#d9f1f3" stroke="#c8aa89" stroke-width="30" stroke-linejoin="round" paint-order="stroke fill"/>
+  <rect x="81" y="246" width="27" height="128" fill="white"/>
+  <rect x="520" y="93" width="150" height="26" fill="white"/>
+
+  <path d="M83 307 H424" fill="none" stroke="#006e86" stroke-width="3" marker-end="url(#arrow-blue)"/>
+  <path d="M445 311 Q463 263 504 229 Q559 199 586 151 L596 110" fill="none" stroke="#006e86" stroke-width="3" marker-end="url(#arrow-blue)"/>
+  <path d="M462 327 C516 304 604 319 622 360 C644 411 573 430 539 406 Q512 388 493 348" fill="none" stroke="#674687" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#arrow-purple)"/>
+
+  <path class="leader" d="M197 226 V248 L290 282"/>
+  <text class="label" x="108" y="191">A · Blowing duct</text>
+  <text class="note" x="108" y="213">The constriction forms the jet</text>
+
+  <path class="leader" d="M734 145 H675 L633 151"/>
+  <text class="label" x="750" y="139">D · Outlet bell</text>
+  <text class="note" x="750" y="161">Opens to the outside</text>
+
+  <path class="leader" d="M423 322 L380 411 H336"/>
+  <text class="label" x="112" y="407">C · Collision zone</text>
+  <text class="note" x="112" y="429">Air streams interact here</text>
+
+  <path class="leader" d="M734 402 H680 L649 394"/>
+  <text class="label" x="750" y="394">B · Counterpressure chamber</text>
+  <text class="note" x="750" y="416">Blind cavity coupled to the flow</text>
+
+  <path d="M108 512 H146" stroke="#006e86" stroke-width="3" marker-end="url(#arrow-blue)"/>
+  <text class="note" x="159" y="517">Jet and outflow</text>
+  <path d="M333 512 H371" stroke="#674687" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#arrow-purple)"/>
+  <text class="note" x="384" y="517">Proposed recirculation</text>
+  <rect x="635" y="502" width="16" height="16" fill="#c8aa89"/>
+  <text class="note" x="662" y="517">Ceramic</text>
+</svg>
