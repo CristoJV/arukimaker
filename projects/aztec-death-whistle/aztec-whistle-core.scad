@@ -15,7 +15,7 @@ inverse_layout = "split_pair"; // [split_pair,half_a,half_b,assembled]
 /* [A - Blowing duct] */
 
 // Straight length along the inclined inlet axis.
-inlet_length = 30; // [12:0.5:60]
+inlet_length = 64; // [12:0.5:90]
 inlet_diameter = 6.5; // [5:0.1:10]
 
 // Downward angle relative to the horizontal axis of chamber B.
@@ -56,8 +56,21 @@ minimum_bell_length = 7.6; // [4:0.1:20]
 bell_exit_length = 9; // [5:0.5:18]
 bell_exit_width = 12; // [8:0.5:18]
 
+/* [Outlet shaping] */
+
+// Select a continuous flare or a wider chamber followed by a short constriction.
+outlet_profile = "pharynx"; // [pharynx,plain]
+
+// Diameter of the short constriction before the final flare.
+pharynx_neck_diameter = 5; // [3:0.1:12]
+
+// Vertical distance from the lower face of the constriction to the outlet.
+pharynx_flare_length = 26; // [12:0.5:45]
+
 /* [Body] */
 
+// Minimum straight-line distance between the inlet and outlet centers.
+minimum_port_spacing = 100; // [50:1:160]
 wall_thickness = 2.6; // [2:0.2:5]
 
 /* [Hidden] */
@@ -71,6 +84,8 @@ jet_length = max(minimum_jet_length, jet_radius * tan(inlet_angle) + eps);
 total_inlet_length = inlet_length + taper_length + jet_length;
 jet_height = collision_gap * tan(inlet_angle);
 mouthpiece_radius = inlet_diameter / 2 + wall_thickness;
+inlet_center_x = -total_inlet_length * cos(inlet_angle);
+inlet_center_z = jet_height + total_inlet_length * sin(inlet_angle);
 
 chamber_mouth_x = collision_gap;
 chamber_center_x = chamber_mouth_x + counterpressure_lip_thickness;
@@ -83,19 +98,28 @@ collision_radius = max(
 
 bell_start_z = -collision_radius / 2;
 bell_left_x = chamber_mouth_x - bell_exit_length;
+bell_center_x = bell_left_x + bell_exit_length / 2;
+port_offset_x = inlet_center_x - bell_center_x;
+neck_length = 3;
+neck_approach_length = 4;
+neck_diameter = min(pharynx_neck_diameter, 0.64 * bell_exit_length, 0.64 * bell_exit_width);
 throat_width = min(bell_throat_width, 1.4 * collision_radius, bell_exit_width);
 
 half_width = max(chamber_radius, inlet_diameter / 2, collision_radius, bell_exit_width / 2)
     + wall_thickness;
 body_top_z = max(chamber_radius, inlet_diameter / 2, collision_radius) + wall_thickness;
-base_z = min(-body_top_z, bell_start_z - minimum_bell_length);
+port_spacing_z = inlet_center_z
+    - sqrt(max(0, minimum_port_spacing * minimum_port_spacing - port_offset_x * port_offset_x));
+// Keep both outlet profiles at the same height for comparison.
+base_z = min(-body_top_z, bell_start_z - minimum_bell_length, port_spacing_z,
+    bell_start_z - pharynx_flare_length - neck_length - neck_approach_length - 2);
+neck_z = base_z + pharynx_flare_length;
 block_left_x = min(bell_left_x, -mouthpiece_radius * sin(inlet_angle)) - wall_thickness;
 block_right_x = chamber_center_x + counterpressure_depth + wall_thickness;
 
-min_x = min(block_left_x, -total_inlet_length * cos(inlet_angle) - mouthpiece_radius * sin(inlet_angle));
+min_x = min(block_left_x, inlet_center_x - mouthpiece_radius * sin(inlet_angle));
 max_x = max(block_right_x, mouthpiece_radius * sin(inlet_angle));
-max_z = max(body_top_z, jet_height + total_inlet_length * sin(inlet_angle)
-    + mouthpiece_radius * cos(inlet_angle));
+max_z = max(body_top_z, inlet_center_z + mouthpiece_radius * cos(inlet_angle));
 height = max_z - base_z;
 clip_span = max_x - min_x + height + 2 * half_width;
 layout = model == "solid_core" ? solid_core_layout : inverse_layout;
@@ -146,13 +170,46 @@ module collision_chamber() {
     cylinder_x(0, collision_gap, 2 * collision_radius);
 }
 
+module bell_start() {
+    translate([0, -throat_width / 2, bell_start_z])
+        cube([collision_gap, throat_width, eps]);
+}
+
+module bell_exit() {
+    translate([bell_left_x, -bell_exit_width / 2, base_z - eps])
+        cube([bell_exit_length, bell_exit_width, eps]);
+}
+
+module pharynx_chamber_face() {
+    translate([bell_center_x - 0.36 * bell_exit_length, -0.36 * bell_exit_width,
+            neck_z + neck_length + neck_approach_length])
+        cube([0.72 * bell_exit_length, 0.72 * bell_exit_width, eps]);
+}
+
 module outlet_bell() {
-    // The outlet widens toward the inlet side and leaves the lip of B intact.
-    hull() {
-        translate([0, -throat_width / 2, bell_start_z])
-            cube([collision_gap, throat_width, eps]);
-        translate([bell_left_x, -bell_exit_width / 2, base_z - eps])
-            cube([bell_exit_length, bell_exit_width, eps]);
+    // The full outlet lies on the inlet side of the lip of chamber B.
+    if (outlet_profile == "pharynx") {
+        hull() {
+            bell_start();
+            pharynx_chamber_face();
+        }
+        hull() {
+            pharynx_chamber_face();
+            translate([bell_center_x, 0, neck_z + neck_length])
+                cylinder(h = eps, d = neck_diameter);
+        }
+        translate([bell_center_x, 0, neck_z])
+            cylinder(h = neck_length + eps, d = neck_diameter);
+        hull() {
+            translate([bell_center_x, 0, neck_z])
+                cylinder(h = eps, d = neck_diameter);
+            bell_exit();
+        }
+    } else {
+        hull() {
+            bell_start();
+            bell_exit();
+        }
     }
 }
 
@@ -212,6 +269,7 @@ module print_half(side) {
 }
 
 assert(model == "solid_core" || model == "inverse", "Choose solid_core or inverse.");
+assert(outlet_profile == "pharynx" || outlet_profile == "plain", "Choose pharynx or plain.");
 assert(inlet_angle > 0 && inlet_angle < 90, "The inlet must descend at an acute angle.");
 assert(jet_diameter > 0 && jet_diameter < min(inlet_diameter, counterpressure_mouth_diameter),
     "The jet must be narrower than the inlet and the counterpressure mouth.");
@@ -220,6 +278,8 @@ assert(counterpressure_mouth_diameter < counterpressure_diameter && counterpress
 assert(collision_gap > eps && bell_exit_length >= collision_gap,
     "The collision gap must be positive and fit within the outlet length.");
 assert(throat_width > 0 && minimum_bell_length > 0, "The outlet needs a positive width and length.");
+assert(minimum_port_spacing > 0 && pharynx_flare_length > eps && neck_diameter > 0,
+    "The port spacing, flare length and constriction diameter must be positive.");
 
 if (layout == "split_pair") {
     print_half(-1);

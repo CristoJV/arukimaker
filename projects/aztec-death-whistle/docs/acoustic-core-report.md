@@ -42,7 +42,7 @@ The [extracted reference core](../res/aztec-whistle-extracted-core.stl) measures
 | Lower opening | 155 mm² | Main opening in a section at Z = 0.251 mm, near the base |
 | Partition between chamber and annular passage | 0.71 mm | Measured along Z at X = 90.05 mm and Y = 94 mm, from Z ≈ 40.70 to 41.41 mm |
 
-Those areas describe sections near the ends of the reference mesh. To size the jet, measure the **narrowest throat section in a plane perpendicular to its axis**. The partition value is a local thickness useful for identifying a delicate area when working with clay.
+Those areas describe sections near the ends of the reference mesh. The centroids of those two sections are about **79 mm** apart. The parametric prototype uses a design target of **100 mm** between its inlet and outlet centers. To size the jet, measure the **narrowest throat section in a plane perpendicular to its axis**. The partition value is a local thickness useful for identifying a delicate area when working with clay.
 
 ## Using the OpenSCAD core designer
 
@@ -56,9 +56,20 @@ Open [aztec-whistle-core.scad](../aztec-whistle-core.scad) and use the Customize
 | **A · Blowing duct** | `inlet_length`, `inlet_diameter`, and `inlet_angle` set the straight inlet. `taper_length`, `jet_diameter`, and `minimum_jet_length` set the throat. |
 | **B · Counterpressure chamber** | `counterpressure_diameter` and `counterpressure_depth` size the dome independently. Set the depth to half the diameter for a hemisphere. The facing aperture and lip thickness have separate controls. |
 | **C · Collision chamber** | `collision_gap` sets the spacing along X between the facing openings. `minimum_collision_diameter` sets the initial cavity size. The cavity widens as needed to clear both apertures. |
-| **D · Outlet bell** | `bell_throat_width`, `minimum_bell_length`, `bell_exit_length`, and `bell_exit_width` set the passage and its opening at the base. The connection to C limits the throat width. The body extends downward as needed for dome clearance or a longer bell. |
+| **D · Outlet bell** | `bell_throat_width`, `minimum_bell_length`, `bell_exit_length`, and `bell_exit_width` set the passage and its opening at the base. `outlet_profile` selects a continuous flare or a pharynx-inspired constriction. |
+| **Body** | `minimum_port_spacing` sets the minimum straight-line distance between the inlet and outlet centers. The base moves down as needed to fit the chosen outlet dimensions. |
 
-At the defaults, A has a **35.2 mm** axial run and descends at **45°** toward the center of B's opening. The jet diameter is **2.4 mm**, B is **14 mm** wide and **7 mm** deep, and the facing openings are separated by **1.2 mm** along X. In the assembled views, D opens flush with the flat base at **Z = 0**. The digital core is continuous at collision gaps of **0.8, 1.2, and 1.6 mm**. The sound remains to be tested physically.
+At the defaults, the straight-line distance between the inlet and outlet centers is **100 mm**. A has a **69.2 mm** axial run and descends at **45°** toward the opening of the horizontal chamber B. The jet diameter is **2.4 mm**, B is **14 mm** wide and **7 mm** deep, and the facing openings are separated by **1.2 mm** along X. The bell opens flush with the flat base at **Z = 0**.
+
+### Comparing outlet profiles
+
+![Sections through the plain and pharynx-inspired outlets](../res/outlet-profile-comparison.svg)
+
+The vocal tract shapes the spectrum of the sound made at the larynx. The corresponding experiment here puts the shaping element downstream of the jet and collision chamber. The `plain` profile has a continuous flare. The `pharynx` profile has a wider section followed by a **5 mm diameter, 3 mm long constriction** and a **26 mm final flare**. Both share the inlet, chambers, port positions, and outlet dimensions. [UNSW Voice Acoustics](https://www.phys.unsw.edu.au/jw/voice.html)
+
+A simple quarter-wave reference, `f ≈ c/(4L)`, puts a **26 mm** section near **3.3 kHz** at room temperature. This sets an initial length for the experiment. The taper, end conditions, and interaction with the jet affect the actual spectral peaks. Human screams also exhibit roughness associated with rapid amplitude fluctuations around **30–150 Hz**. The passive flare shapes spectral balance. The roughness of the whistle depends on how its jet and cavities interact. [Vocal-tract resonances](https://www.phys.unsw.edu.au/jw/voice.html) · [Arnal et al., human scream acoustics](https://doi.org/10.1016/j.cub.2015.06.043)
+
+Record the two assembled `inverse` profiles at the same microphone distance, angle, and recording gain. Use the same joint seal and leave the base opening clear. Compare the **2–4 kHz** region in spectrograms with identical settings, then listen for roughness across several steady takes at comparable blowing pressures. Change `pharynx_flare_length` to **22, 26, or 30 mm** to test how the spectral change moves. The two profiles have been checked as continuous 100 mm air volumes. Their acoustic effect remains to be measured with the printed prototypes.
 
 Render with F6 before exporting an STL. Store local exports in the repository's ignored `stls/projects/aztec-death-whistle/` folder. The [source mesh](../res/aztec-death-whistle.stl), [extracted reference core](../res/aztec-whistle-extracted-core.stl), and the [left](../res/aztec-whistle-mold-a.stl) and [right](../res/aztec-whistle-mold-b.stl) reference molds are kept with the project resources and covered by the repository's [Git LFS rule](../../../.gitattributes). With Git LFS installed, run `git lfs install --local` from the repository root before staging the reference meshes.
 
@@ -77,4 +88,4 @@ Build a solid sculpture around the air volume, then subtract the core in CAD. Pl
 - **Frühholz, S., Rodriguez, P., Bonard, M., Steiner, F., and Bobin, M. (2024).** *Psychoacoustic and Archeoacoustic nature of ancient Aztec skull whistles*. *Communications Psychology*. Includes CT scans, experimental reconstruction, and acoustic comparisons. [Article and DOI](https://doi.org/10.1038/s44271-024-00157-7) · [Full-size figure 1](https://media.springernature.com/full/springer-static/image/art%3A10.1038%2Fs44271-024-00157-7/MediaObjects/44271_2024_157_Fig1_HTML.png)
 - **Roberto Velázquez Cabrera (2011).** *The ‘death whistle’*. José Luis Franco's drawings appear in image 2 and a section of the experimental model in image 3. [Article](https://www.mexicolore.co.uk/aztecs/music/death-whistle) · [Franco's drawings](https://www.mexicolore.co.uk/images-5/549_02_2.jpg) · [Experimental section](https://www.mexicolore.co.uk/images-5/549_03_2.jpg)
 - **CAN Lab.** An original recording and replica examples at different blowing pressures. [Listening page](https://caneuro.github.io/blog/2024/study-skullwhistle/#short-example-skull-whistle-sounds)
-- The two local illustrations are a functional schematic and a cross-section computed from the project meshes. [Schematic](../res/whistle-acoustics.svg) · [Core section](../res/original-core-section.svg)
+- The local illustrations show the acoustic principle, a section through the reference mesh, and both outlet profiles. [Schematic](../res/whistle-acoustics.svg) · [Core section](../res/original-core-section.svg) · [Outlet comparison](../res/outlet-profile-comparison.svg)
