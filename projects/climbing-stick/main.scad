@@ -92,6 +92,7 @@ long_jaw_angle = 50.37;
 jaw_seat_extra_depth = 1.4;
 seat_lip_extra = (jaw_mouth_width-jaw_groove_diameter)/2;
 grooved_spring_thickness = spring_thickness+2*seat_lip_extra;
+grip_pad_height = 1;
 // Desplaza las paredes exteriores solo detrás de los asientos más profundos.
 tip_back = (jaw_seat_extra_depth+0.15)*[sin(long_jaw_angle), -cos(long_jaw_angle)];
 short_back = [-jaw_seat_extra_depth, 0];
@@ -344,8 +345,8 @@ module long_jaw_body() {
 
             for (side = [-1, 1], pad = grip_pads) {
                 z = mid_z + side*grooved_spring_thickness/2;
-                translate([0, 0, z - (side == -1 ? 1 : epsilon)])
-                    linear_extrude(height=1+epsilon)
+                translate([0, 0, z - (side == -1 ? grip_pad_height : epsilon)])
+                    linear_extrude(height=grip_pad_height+epsilon)
                         polygon(pad);
             }
         }
@@ -416,6 +417,21 @@ module short_jaw_body() {
         short_jaw_back_bevels(jaw_half);
     }
 }
+
+// The bridge crosses the flexure slot opposite the first pair of grip pads.
+function long_jaw_wire_mount(wire_diameter) =
+    assert(wire_diameter > 0 && wire_diameter < spring_slot_width,
+        "The wire must fit into the flexure slot.")
+    let(
+        axis = (slot_end-slot_start)/norm(slot_end-slot_start),
+        across = [-axis.y, axis.x],
+        pad_center = (grip_pads[0][0]+grip_pads[0][2])/2,
+        slot_point = slot_start + ((pad_center-slot_start)*axis)*axis,
+        setback = min(0.20, (spring_slot_width-wire_diameter)/2),
+        bridge = slot_point-setback*across
+    )
+    [jaw_mouth_width, grooved_spring_thickness+2*grip_pad_height,
+        [bridge.x, bridge.y, mid_z], axis];
 
 module along_pole() {
     translate([collar_axis_x, collar_face, mid_z])
