@@ -74,6 +74,8 @@ $fn = 72;
 mid_z = body_thickness / 2;
 collar_face = -italian_engagement - 6;
 tooth_stem_x = -8.57;
+bridge_taper_start = -24;
+bridge_taper_inset = min(1.5, bridge_thickness/6);
 collar_shoulder_x = 2.5;
 collar_shoulder_size = [23, body_thickness-3.6];
 collar_shoulder_radius = 1.5;
@@ -137,23 +139,35 @@ spine = outline([tooth_stem_x, -1.3], [
     [[16.54, 12.21], [spine_heel, 4.25], [spine_heel, -1.3]]
 ]);
 
-// El puente y la palma comparten un contorno continuo.
-short_jaw_bridge = outline([-8.22, 0], [
+// Los dos realces en D comparten el contorno superior con el tronco.
+short_jaw_tip_start = [-41.44, 53.33]+short_back;
+short_jaw_tip_curve = [
+    [[-41.38, 61.83]+short_back, [-39.93, 69.98]+short_back, [-38.47, 73.47]+short_back],
+    [[-38.13, 74.46]+short_back, [-37.96, 74.81]+short_back, [-37.01, 74.83]+short_back],
+    [[-35.28, 74.87]+0.65*short_back, [-33.10, 73.75], [-31.42, 71.82]],
+    [[-29.09, 69.19], [-28.16, 65.45], [-28.06, 61.15]]
+];
+
+short_jaw_tip = outline(short_jaw_tip_start, concat(short_jaw_tip_curve, [
+    [[-27.94, 57.01], [-28.74, 53.34], [-30.53, 51.21]],
+    [[-32.44, 48.61], [-36.41, 46.79], [-39.93, 46.81]],
+    [[-41.25, 46.82], [-41.37, 47.33], [-41.40, 49.02]+0.6*short_back]
+]));
+
+// El puente y el tronco de la mordaza comparten un contorno continuo.
+short_jaw_bridge = outline([-8.22, 0], concat([
     [[-12.09, 6.7], [-14.45, 14.94], [-17.79, 20.53]],
     [[-21.19, 26.19], [-27.37, 26.89], [-32.27, 23.31]],
     [[-33.42, 22.46], [-34.47, 21.67], [-35.51, 22.19]],
     [[-36.45, 22.66], [-41.48, 36.57]+short_back, [-41.48, 47.51]+short_back],
-    [[-41.48, 49.45]+short_back, [-41.46, 51.39]+short_back, [-41.44, 53.33]+short_back],
-    [[-41.38, 61.83]+short_back, [-39.93, 69.98]+short_back, [-38.47, 73.47]+short_back],
-    [[-38.13, 74.46]+short_back, [-37.96, 74.81]+short_back, [-37.01, 74.83]+short_back],
-    [[-35.28, 74.87]+0.65*short_back, [-33.10, 73.75], [-31.42, 71.82]],
-    [[-29.09, 69.19], [-28.16, 65.45], [-28.06, 61.15]],
+    [[-41.48, 49.45]+short_back, [-41.46, 51.39]+short_back, short_jaw_tip_start]
+], short_jaw_tip_curve, [
     [[-27.94, 57.01], [-28.85, 52.3], [-28.84, 46.6]],
     [[-28.83, 43.32], [-27.82, 40.86], [-26.67, 38.92]],
     [[-24.65, 35.5], [-19.09, 35.83], [tooth_stem_x, 35.9]],
     [-5.5, 36],
     [-5.5, 0]
-]);
+]));
 
 // Lámina entre el diente y el gancho. La ranura separa su tramo flexible.
 spring_web = outline([0.78, 56.54], [
@@ -230,15 +244,35 @@ module eye_cut() {
 }
 
 module carry_eye() {
-    translate([eye_center.x, eye_center.y, mid_z-bridge_thickness/2])
-        linear_extrude(height=bridge_thickness)
-            hull() {
-                circle(d=eye_diameter+2*eye_wall);
-                for (x = [-6.5, 6.5])
-                    translate([x, 9.5]) circle(r=3.5);
-                // El pie del ojal nace en el collar al imprimir el cabezal de pie.
-                translate([collar_axis_x+4-collar_diameter/2-eye_center.x, -11-eye_center.y]) circle(r=3);
-            }
+    half = bridge_thickness/2;
+    tapered_half = half-bridge_taper_inset;
+    radius = eye_diameter/2+eye_wall;
+    left = min(eye_center.x-max(radius, 10), bridge_taper_start-1)-epsilon;
+    right = max(eye_center.x+max(radius, 10), tooth_stem_x+1, collar_axis_x+7-collar_diameter/2)+epsilon;
+    top = eye_center.y+max(radius, 13)+epsilon;
+    bottom = min(eye_center.y-radius, -14)-epsilon;
+    // Las caras del ojal y del puente comparten la cuña en el encuentro.
+    lower = [
+        [left, -half-epsilon],
+        [bridge_taper_start, -half], [tooth_stem_x, -tapered_half],
+        [right, -tapered_half]
+    ];
+    profile = concat(lower, [for (i = [len(lower)-1:-1:0]) [lower[i].x, -lower[i].y]]);
+
+    intersection() {
+        translate([eye_center.x, eye_center.y, mid_z-half])
+            linear_extrude(height=bridge_thickness)
+                hull() {
+                    circle(d=eye_diameter+2*eye_wall);
+                    for (x = [-6.5, 6.5])
+                        translate([x, 9.5]) circle(r=3.5);
+                    // El pie del ojal nace en el collar al imprimir el cabezal de pie.
+                    translate([collar_axis_x+4-collar_diameter/2-eye_center.x, -11-eye_center.y]) circle(r=3);
+                }
+        translate([0, top, mid_z])
+            rotate([90, 0, 0])
+                linear_extrude(height=top-bottom) polygon(profile);
+    }
 }
 
 module spring_slot() {
@@ -320,19 +354,18 @@ module long_jaw_body() {
     }
 }
 
-module short_jaw_envelope(jaw_half) {
+module short_jaw_envelope(trunk_half) {
     bridge_half = bridge_thickness/2;
-    // La envolvente rebasa la palma para preservar su redondeo.
-    envelope_half = jaw_half+epsilon;
+    // La envolvente rebasa el redondeo del tronco cuando este ensancha el puente.
+    end_half = trunk_half >= bridge_half ? trunk_half+2*epsilon : trunk_half;
     lower = outline([-1, -bridge_half], [
         [24, -bridge_half],
-        [[30, -bridge_half], [35, -envelope_half], [43, -envelope_half]],
-        [76, -envelope_half]
+        [[30, -bridge_half], [35, -end_half], [43, -end_half]],
+        [76, -end_half]
     ]);
     section = concat(lower, [for (i = [len(lower)-1:-1:0]) [lower[i].x, -lower[i].y]]);
     // Rebaja cada cara del puente en cuña al acercarse al diente.
-    inset = min(1.5, bridge_half/3);
-    stations = [[-44, 0], [-24, 0], [tooth_stem_x, inset], [-4, inset]];
+    stations = [[-44, 0], [bridge_taper_start, 0], [tooth_stem_x, bridge_taper_inset], [-4, bridge_taper_inset]];
     n = len(section);
     last = len(stations)-1;
 
@@ -364,12 +397,20 @@ module short_jaw_back_bevels(jaw_half) {
 
 module short_jaw_body() {
     jaw_half = body_thickness/2+carabiner_support_extra+seat_lip_extra;
+    trunk_half = jaw_mouth_width/2+min(2, (body_thickness-jaw_groove_diameter)/4);
+    stock_half = max(trunk_half, bridge_thickness/2)+epsilon;
+    // Los realces sobresalen también en planta para unir sus caras al tronco.
+    tip = [for (i = [0:len(short_jaw_tip)-1]) inset_vertex(short_jaw_tip, i, -epsilon)];
 
     difference() {
-        intersection() {
+        union() {
+            intersection() {
+                translate([0, 0, mid_z-stock_half])
+                    rounded_prism(short_jaw_bridge, 2*stock_half, edge_radius/2);
+                short_jaw_envelope(trunk_half);
+            }
             translate([0, 0, mid_z-jaw_half])
-                rounded_prism(short_jaw_bridge, 2*jaw_half, edge_radius);
-            short_jaw_envelope(jaw_half);
+                rounded_prism(tip, 2*jaw_half, edge_radius);
         }
         short_jaw_groove();
         short_jaw_back_bevels(jaw_half);
