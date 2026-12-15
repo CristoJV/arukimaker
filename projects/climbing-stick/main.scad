@@ -65,7 +65,7 @@ carabiner_support_extra = 1.5; // [0:0.25:2.5]
 wire_lip_extra = 1.2; // [0:0.2:2]
 wire_back_extra = 0.8; // [0:0.2:1.6]
 
-// La transición hacia la mordaza corta conserva el espesor de su lámina.
+// Espesor del puente antes de la transición hacia la mordaza corta.
 bridge_thickness = 12.5; // [8:0.5:14]
 
 /* [Hidden] */
@@ -131,15 +131,22 @@ spine = outline([-8.57, -1.3], [
     [[16.54, 12.21], [spine_heel, 4.25], [spine_heel, -1.3]]
 ]);
 
-// Perfil de la palma de la mordaza corta.
-short_jaw = outline([-41.44, 53.33]+short_back, [
+// El puente y la palma comparten un contorno continuo.
+short_jaw_bridge = outline([-8.22, 0], [
+    [[-12.09, 6.7], [-14.45, 14.94], [-17.79, 20.53]],
+    [[-21.19, 26.19], [-27.37, 26.89], [-32.27, 23.31]],
+    [[-33.42, 22.46], [-34.47, 21.67], [-35.51, 22.19]],
+    [[-36.45, 22.66], [-41.48, 36.57]+short_back, [-41.48, 47.51]+short_back],
+    [[-41.48, 49.45]+short_back, [-41.46, 51.39]+short_back, [-41.44, 53.33]+short_back],
     [[-41.38, 61.83]+short_back, [-39.93, 69.98]+short_back, [-38.47, 73.47]+short_back],
     [[-38.13, 74.46]+short_back, [-37.96, 74.81]+short_back, [-37.01, 74.83]+short_back],
     [[-35.28, 74.87]+0.65*short_back, [-33.10, 73.75], [-31.42, 71.82]],
     [[-29.09, 69.19], [-28.16, 65.45], [-28.06, 61.15]],
-    [[-27.94, 57.01], [-28.74, 53.34], [-30.53, 51.21]],
-    [[-32.44, 48.61], [-36.41, 46.79], [-39.93, 46.81]],
-    [[-41.25, 46.82], [-41.37, 47.33], [-41.40, 49.02]+0.6*short_back]
+    [[-27.94, 57.01], [-28.85, 52.3], [-28.84, 46.6]],
+    [[-28.83, 43.32], [-27.82, 40.86], [-26.67, 38.92]],
+    [[-24.65, 35.5], [-19.09, 35.83], [-8.57, 35.9]],
+    [-5.5, 36],
+    [-5.5, 0]
 ]);
 
 // Lámina entre el diente y el gancho. La ranura separa su tramo flexible.
@@ -156,31 +163,6 @@ spring_web = outline([0.78, 56.54], [
     [-4.6, 32.5],
     [-5.4, 50]
 ]);
-
-// Brazo lateral, desde el pie de la mordaza corta hasta el cuerpo.
-bridge = outline([-8.22, 0], [
-    [[-12.09, 6.7], [-14.45, 14.94], [-17.79, 20.53]],
-    [[-21.19, 26.19], [-27.37, 26.89], [-32.27, 23.31]],
-    [[-33.42, 22.46], [-34.47, 21.67], [-35.51, 22.19]],
-    [[-36.45, 22.92], [-40.86, 36.57], [-41.21, 47.08]],
-    [[-41.66, 52.22], [-39.5, 57.82], [-36.19, 59.15]],
-    [-28.18, 59.15],
-    [[-28.28, 51.77], [-29.92, 44.26], [-26.67, 38.92]],
-    [[-24.65, 35.5], [-19.09, 35.83], [-8.57, 35.9]],
-    [-6.4, 36],
-    [-6.4, 0]
-]);
-
-// El centro del puente mantiene el espesor nominal y se estrecha en las mordazas.
-function bridge_envelope(start, full, thin, end) =
-    let(half = bridge_thickness/2, tip = spring_thickness/2, span = thin-full)
-    outline([start, -half], [
-        [full, -half],
-        [[full+span/3, -half], [thin-span/3, -tip], [thin, -tip]],
-        [end, -tip], [end, tip], [thin, tip],
-        [[thin-span/3, tip], [full+span/3, half], [full, half]],
-        [start, half]
-    ]);
 
 grip_pads = [
     [[6.75, 63.66], [8, 65.18], [11.88, 61.97], [9.49, 59.09]],
@@ -274,10 +256,10 @@ module long_jaw_groove() {
 }
 
 module short_jaw_groove() {
-    // El fondo acompaña las curvas de entrada y salida de la palma.
-    stations = outline([43.2, -6.5], [
-        [[44.5, -6.5], [46.9, 3.1], [48, 3.1]],
-        [[49, 3.1], [49.5, 0], [52, 0]],
+    // El fondo sale en curva hacia la cara interior del puente.
+    stations = outline([37, -11.4], [
+        [[38.5, -11.4], [39.6, -1.8], [44, -0.7]],
+        [[45, -0.45], [49, 0], [52, 0]],
         [71, 0],
         [[72.05, 0], [72.8, 1.55], [73.65, 1.55]],
         [81, 1.55]
@@ -332,30 +314,25 @@ module long_jaw_body() {
     }
 }
 
-module bridge_solid() {
-    intersection() {
-        translate([0, 0, mid_z-bridge_thickness/2])
-            linear_extrude(height=bridge_thickness) polygon(bridge);
-
-        translate([-43, 0, mid_z])
-            rotate([90, 0, 90])
-                linear_extrude(height=41)
-                    polygon(bridge_envelope(-1, 32, 45, 62));
-
-        translate([0, 62, mid_z])
-            rotate([90, 0, 0])
-                linear_extrude(height=63)
-                    polygon(bridge_envelope(-5, -29, -35, -43));
-    }
-}
-
 module short_jaw_body() {
-    extra = carabiner_support_extra+seat_lip_extra;
+    bridge_half = bridge_thickness/2;
+    jaw_half = body_thickness/2+carabiner_support_extra+seat_lip_extra;
+    // La envolvente rebasa la palma para preservar su redondeo.
+    envelope_half = jaw_half+epsilon;
+    lower = outline([-1, -bridge_half], [
+        [24, -bridge_half],
+        [[30, -bridge_half], [35, -envelope_half], [43, -envelope_half]],
+        [76, -envelope_half]
+    ]);
+    envelope = concat(lower, [for (i = [len(lower)-1:-1:0]) [lower[i].x, -lower[i].y]]);
+
     difference() {
-        union() {
-            translate([0, 0, -extra])
-                rounded_prism(short_jaw, body_thickness+2*extra, edge_radius);
-            bridge_solid();
+        intersection() {
+            translate([0, 0, mid_z-jaw_half])
+                rounded_prism(short_jaw_bridge, 2*jaw_half, edge_radius);
+            translate([-44, 0, mid_z])
+                rotate([90, 0, 90])
+                    linear_extrude(height=40) polygon(envelope);
         }
         short_jaw_groove();
     }
