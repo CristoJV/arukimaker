@@ -83,6 +83,7 @@ epsilon = 0.02;
 long_jaw_angle = 50.37;
 jaw_seat_extra_depth = 1.4;
 seat_lip_extra = (jaw_mouth_width-jaw_groove_diameter)/2;
+grooved_spring_thickness = spring_thickness+2*seat_lip_extra;
 // Desplaza las paredes exteriores solo detrás de los asientos más profundos.
 tip_back = (jaw_seat_extra_depth+0.15)*[sin(long_jaw_angle), -cos(long_jaw_angle)];
 short_back = [-jaw_seat_extra_depth, 0];
@@ -253,8 +254,10 @@ module carry_eye() {
 }
 
 module spring_slot() {
-    translate([0, 0, -epsilon])
-        linear_extrude(height=body_thickness+2*epsilon)
+    // Atraviesa también los labios ensanchados y los resaltes de la lámina.
+    slot_height = body_thickness+2*(seat_lip_extra+wire_lip_extra+1+epsilon);
+    translate([0, 0, mid_z])
+        linear_extrude(height=slot_height, center=true)
             hull() {
                 translate(slot_start) circle(d=spring_slot_width);
                 translate(slot_end) circle(d=spring_slot_width);
@@ -262,37 +265,44 @@ module spring_slot() {
 }
 
 module long_jaw_groove() {
-    // El ensanche empieza en el gancho, después de la lámina flexible.
-    stations = [[0,0,1], [68,0,1], [69,0.2,1], [70,0.6,1], [71,1,1], [90,1,1]];
     translate([-16.9, 32, mid_z])
         rotate([0, 0, long_jaw_angle])
             rotate([90, 0, 90])
                 mirror([1, 0, 0])
-                    jaw_seat(jaw_mouth_width, jaw_groove_diameter, jaw_seat_extra_depth, stations, 24);
+                    jaw_seat(jaw_mouth_width, jaw_groove_diameter, jaw_seat_extra_depth,
+                        [[7, 0], [90, 0]], 24);
 }
 
 module short_jaw_groove() {
-    stations = [[43.2,0,0.03], [43.45,0,0.4], [44,0,0.7], [45,0,0.92],
-                [46.2,0,1], [49,0.65,1], [52,1,1], [81,1,1]];
+    // El fondo acompaña las curvas de entrada y salida de la palma.
+    stations = outline([43.2, -6.5], [
+        [[44.5, -6.5], [46.9, 3.1], [48, 3.1]],
+        [[49, 3.1], [49.5, 0], [52, 0]],
+        [71, 0],
+        [[72.05, 0], [72.8, 1.55], [73.65, 1.55]],
+        [81, 1.55]
+    ]);
     translate([-30.06, 0, mid_z])
         rotate([90, 0, 180])
             jaw_seat(jaw_mouth_width, jaw_groove_diameter, jaw_seat_extra_depth, stations, 8);
 }
 
-module wire_tip_reinforcement(extra, seat_extra) {
+module long_jaw_reinforcement() {
     half = body_thickness/2;
     base = half-edge_radius-0.1;
-    thickening = extra+seat_extra;
-    tip = half+thickening;
-    profile = outline([76, -base], [
-        [[80, -base], [81, -tip], [85, -tip]],
-        [96, -tip], [96, tip], [85, tip],
-        [[81, tip], [80, base], [76, base]]
+    lip = half+seat_lip_extra;
+    tip = lip+wire_lip_extra;
+    lower = outline([24, -base], [
+        [[28, -base], [29, -lip], [34, -lip]],
+        [76, -lip],
+        [[80, -lip], [81, -tip], [85, -tip]],
+        [96, -tip]
     ]);
+    profile = concat(lower, [for (i = [len(lower)-1:-1:0]) [lower[i].x, -lower[i].y]]);
 
     intersection() {
-        translate([0, 0, -thickening])
-            rounded_prism(spine, body_thickness+2*thickening, edge_radius);
+        translate([0, 0, mid_z-tip])
+            rounded_prism(spine, 2*tip, edge_radius);
         translate([-10, 0, mid_z])
             rotate([90, 0, 90])
                 linear_extrude(height=60) polygon(profile);
@@ -304,14 +314,14 @@ module long_jaw_body() {
         union() {
             rounded_prism(spine, body_thickness, edge_radius);
             if (wire_lip_extra+seat_lip_extra > 0)
-                wire_tip_reinforcement(wire_lip_extra, seat_lip_extra);
+                long_jaw_reinforcement();
 
-            translate([0, 0, mid_z-spring_thickness/2])
-                linear_extrude(height=spring_thickness)
+            translate([0, 0, mid_z-grooved_spring_thickness/2])
+                linear_extrude(height=grooved_spring_thickness)
                     polygon(spring_web);
 
             for (side = [-1, 1], pad = grip_pads) {
-                z = mid_z + side*spring_thickness/2;
+                z = mid_z + side*grooved_spring_thickness/2;
                 translate([0, 0, z - (side == -1 ? 1 : epsilon)])
                     linear_extrude(height=1+epsilon)
                         polygon(pad);

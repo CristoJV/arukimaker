@@ -1,36 +1,35 @@
 // Sección transversal desde la boca hacia el asiento. El fondo es una media elipse.
-function seat_section(mouth, throat, extra_depth, flare, scale, reach) =
+function seat_section(mouth, throat, extra_depth, reach) =
     let(
         r = throat/2,
-        lip = r + flare*(mouth-throat)/2,
-        back = r + flare*extra_depth,
-        neck = flare*0.72*(r+extra_depth),
-        entry = -2*(1-flare) + 0.53*neck,
+        lip = mouth/2,
+        back = r + extra_depth,
+        neck = 0.72*back,
+        entry = 0.53*neck,
         flank = [for (i = [0:8])
             let(t = i/8, eased = t*t*(3-2*t))
-            [scale*(entry+(neck-entry)*t), scale*(lip+(r-lip)*eased)]]
+            [entry+(neck-entry)*t, lip+(r-lip)*eased]]
     )
     concat(
-        [[-reach, -scale*lip]],
+        [[-reach, -lip]],
         [for (p = flank) [p.x, -p.y]],
         [for (i = [1:24]) let(a = -90+i*7.5)
-            scale*[neck+(back-neck)*cos(a), r*sin(a)]],
+            [neck+(back-neck)*cos(a), r*sin(a)]],
         [for (i = [7:-1:0]) flank[i]],
-        [[-reach, scale*lip]]
+        [[-reach, lip]]
     );
 
-// Cada estación indica posición longitudinal, proporción de ensanche y escala de sección.
+// Cada estación indica la posición a lo largo del canal y el desplazamiento del fondo.
 module jaw_seat(mouth, throat, extra_depth, stations, reach) {
-    profiles = [for (station = stations)
-        seat_section(mouth, throat, extra_depth, station.y, station.z, reach)];
-    n = len(profiles[0]);
+    section = seat_section(mouth, throat, extra_depth, reach);
+    n = len(section);
     last = len(stations)-1;
     cap = (last+1)*n;
 
     polyhedron(
         points=concat(
-            [for (j = [0:last], p = profiles[j]) [p.x, p.y, stations[j].x]],
-            [[0, 0, stations[0].x], [0, 0, stations[last].x]]
+            [for (station = stations, p = section) [p.x+station.y, p.y, station.x]],
+            [[stations[0].y, 0, stations[0].x], [stations[last].y, 0, stations[last].x]]
         ),
         faces=concat(
             [for (i = [0:n-1]) [cap,i,(i+1)%n]],
