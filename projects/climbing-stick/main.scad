@@ -73,6 +73,12 @@ bridge_thickness = 12.5; // [8:0.5:14]
 $fn = 72;
 mid_z = body_thickness / 2;
 collar_face = -italian_engagement - 6;
+tooth_stem_x = -8.57;
+collar_shoulder_x = 2.5;
+collar_shoulder_size = [23, body_thickness-3.6];
+collar_shoulder_radius = 1.5;
+// Alinea el canto estrecho del cono con el canto recto bajo el diente.
+collar_axis_x = tooth_stem_x-collar_shoulder_x+collar_shoulder_size.x/2+collar_shoulder_radius;
 // Retrae el pie del cuerpo para que su canto termine dentro del collar.
 spine_heel = min(17.38, sqrt(pow(collar_diameter/2, 2)-pow(mid_z, 2))-0.45);
 axial_clearance = 0.7;
@@ -92,7 +98,7 @@ screw_head_flats = 13;
 screw_head_height = 5.3;
 knob_recess_depth = 4.6;
 
-// X se centra en el alojamiento, Y sigue el eje del palo y Z mide el espesor.
+// X va de la mordaza corta a la larga, Y sigue el eje del palo y Z mide el espesor.
 // Cada tramo del perfil es una recta [x,y] o una cúbica [control1,control2,fin].
 function cubic(a, b, c, d, t) =
     (1-t)*(1-t)*(1-t)*a + 3*(1-t)*(1-t)*t*b + 3*(1-t)*t*t*c + t*t*t*d;
@@ -109,8 +115,8 @@ function outline(start, segments) = [
 ];
 
 // Contorno exterior, diente central y extremo curvo de la mordaza larga.
-spine = outline([-8.57, -1.3], [
-    [-8.57, 35.9],
+spine = outline([tooth_stem_x, -1.3], [
+    [tooth_stem_x, 35.9],
     [[-8.3, 43.8], [-7.58, 48.14], [-4.16, 53.38]],
     [[-2.68, 55.65], [-0.71, 57.51], [0.81, 56.67]],
     [[2.21, 55.89], [3.39, 53.78], [3.34, 51.62]],
@@ -144,7 +150,7 @@ short_jaw_bridge = outline([-8.22, 0], [
     [[-29.09, 69.19], [-28.16, 65.45], [-28.06, 61.15]],
     [[-27.94, 57.01], [-28.85, 52.3], [-28.84, 46.6]],
     [[-28.83, 43.32], [-27.82, 40.86], [-26.67, 38.92]],
-    [[-24.65, 35.5], [-19.09, 35.83], [-8.57, 35.9]],
+    [[-24.65, 35.5], [-19.09, 35.83], [tooth_stem_x, 35.9]],
     [-5.5, 36],
     [-5.5, 0]
 ]);
@@ -231,7 +237,7 @@ module carry_eye() {
                 for (x = [-6.5, 6.5])
                     translate([x, 9.5]) circle(r=3.5);
                 // El pie del ojal nace en el collar al imprimir el cabezal de pie.
-                translate([4-collar_diameter/2-eye_center.x, -11-eye_center.y]) circle(r=3);
+                translate([collar_axis_x+4-collar_diameter/2-eye_center.x, -11-eye_center.y]) circle(r=3);
             }
 }
 
@@ -314,9 +320,8 @@ module long_jaw_body() {
     }
 }
 
-module short_jaw_body() {
+module short_jaw_envelope(jaw_half) {
     bridge_half = bridge_thickness/2;
-    jaw_half = body_thickness/2+carabiner_support_extra+seat_lip_extra;
     // La envolvente rebasa la palma para preservar su redondeo.
     envelope_half = jaw_half+epsilon;
     lower = outline([-1, -bridge_half], [
@@ -324,22 +329,55 @@ module short_jaw_body() {
         [[30, -bridge_half], [35, -envelope_half], [43, -envelope_half]],
         [76, -envelope_half]
     ]);
-    envelope = concat(lower, [for (i = [len(lower)-1:-1:0]) [lower[i].x, -lower[i].y]]);
+    section = concat(lower, [for (i = [len(lower)-1:-1:0]) [lower[i].x, -lower[i].y]]);
+    // Rebaja cada cara del puente en cuña al acercarse al diente.
+    inset = min(1.5, bridge_half/3);
+    stations = [[-44, 0], [-24, 0], [tooth_stem_x, inset], [-4, inset]];
+    n = len(section);
+    last = len(stations)-1;
+
+    polyhedron(
+        points=[for (station = stations, point = section)
+            [station.x, point.x, mid_z+point.y-sign(point.y)*station.y]],
+        faces=concat(
+            [[for (i = [0:n-1]) i]],
+            [for (j = [0:last-1], i = [0:n-1])
+                let(a=j*n+i, b=j*n+(i+1)%n, c=b+n, d=a+n)
+                each [[a,d,c], [a,c,b]]],
+            [[for (i = [n-1:-1:0]) last*n+i]]
+        ),
+        convexity=4
+    );
+}
+
+module short_jaw_back_bevels(jaw_half) {
+    // Dos cortes oblicuos en los cantos traseros de la palma.
+    for (side = [-1, 1])
+        multmatrix([
+            [1, 0.13, 0.92, short_back.x-39.18],
+            [0, 1, 0, 62],
+            [0, 0, side, mid_z+side*jaw_half],
+            [0, 0, 0, 1]
+        ])
+            translate([-10, -19, -5]) cube([10, 37, 8]);
+}
+
+module short_jaw_body() {
+    jaw_half = body_thickness/2+carabiner_support_extra+seat_lip_extra;
 
     difference() {
         intersection() {
             translate([0, 0, mid_z-jaw_half])
                 rounded_prism(short_jaw_bridge, 2*jaw_half, edge_radius);
-            translate([-44, 0, mid_z])
-                rotate([90, 0, 90])
-                    linear_extrude(height=40) polygon(envelope);
+            short_jaw_envelope(jaw_half);
         }
         short_jaw_groove();
+        short_jaw_back_bevels(jaw_half);
     }
 }
 
 module along_pole() {
-    translate([0, collar_face, mid_z])
+    translate([collar_axis_x, collar_face, mid_z])
         rotate([-90, 0, 0]) children();
 }
 
@@ -352,10 +390,10 @@ module collar() {
         hull() {
             translate([0, 0, base])
                 cylinder(d=collar_diameter, h=epsilon);
-            translate([2.5, 0, 16-collar_face])
+            translate([collar_shoulder_x, 0, 16-collar_face])
                 linear_extrude(height=epsilon)
-                    offset(r=1.5)
-                        square([23, body_thickness-3.6], center=true);
+                    offset(r=collar_shoulder_radius)
+                        square(collar_shoulder_size, center=true);
         }
     }
 }
@@ -399,7 +437,7 @@ assert(collar_diameter > body_thickness && collar_diameter >= italian_diameter+2
     "El collar debe cubrir el espesor del cuerpo y dejar 3 mm de pared alrededor de la rosca.");
 
 if (part == "Cabezal") {
-    translate([0, mid_z, -collar_face])
+    translate([-collar_axis_x, mid_z, -collar_face])
         rotate([90, 0, 0]) climbing_stick();
 } else if (part == "Adaptador") {
     adapter();
