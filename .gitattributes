@@ -1,1 +1,2 @@
 projects/aztec-death-whistle/res/*.stl filter=lfs diff=lfs merge=lfs -text
+*.stl filter=lfs diff=lfs merge=lfs -text
