@@ -52,6 +52,7 @@ entry_radius = hole_radius + entry_chamfer;
 pin_projection = pin_length - socket_depth;
 
 m4_clearance_diameter = 4.5;
+clamp_washer_thickness = 1;
 guide_width = 0.85;
 guide_length = 8;
 guide_height = 0.60;
@@ -148,12 +149,13 @@ module setup() {
         formed_wire(concat([starter_end], wire_path()));
 
     %at_clamp() {
-        translate([0, 0, plate_thickness+wire_diameter-clamp_screw_length]) {
+        bearing_z = plate_thickness+wire_diameter;
+        translate([0, 0, bearing_z])
+            cylinder(d=clamp_head_diameter, h=clamp_washer_thickness);
+        translate([0, 0, bearing_z+clamp_washer_thickness-clamp_screw_length]) {
             cylinder(d=4, h=clamp_screw_length);
             translate([0, 0, clamp_screw_length])
-                cylinder(d=clamp_head_diameter, h=1);
-            translate([0, 0, clamp_screw_length+1])
-                cylinder(d=7, h=3);
+                cylinder(d=7, h=4);
         }
         translate([0, 0, nut_slot_z])
             cylinder(d=2*nut_across_flats/sqrt(3), h=nut_thickness, $fn=6);
@@ -175,7 +177,7 @@ assert(nut_thickness > 0 && nut_clearance >= 0 && nut_across_flats > m4_clearanc
     clamp_head_diameter/2 >= bend_radius + wire_diameter/2 &&
     clamp_distance >= entry_radius + clamp_head_diameter/2 + 2,
     "Keep the clamp clear of the upper pin and use a washer wide enough to grip the wire.");
-assert(clamp_screw_length >= nut_roof+nut_slot_height+wire_diameter+1 &&
+assert(clamp_screw_length >= nut_roof+nut_slot_height+wire_diameter+clamp_washer_thickness &&
     screw_hole_bottom >= 2,
     "Use a screw that fully engages the captive nut and leaves at least 2 mm of material beneath it.");
 assert(tab_extension >= 2*corner_radius && tab_width >= 2*corner_radius &&
