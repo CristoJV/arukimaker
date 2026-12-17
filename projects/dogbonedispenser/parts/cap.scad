@@ -1,25 +1,23 @@
 use <../../../core/fasteners.scad>
-use <../../../core/shapes.scad>
 
-module cap_eyelet(center, hole, wall, thickness) {
-    radius = hole / 2 + wall;
+module cap_eyelet(center, hole, diameter, base_width, thickness, roof, overlap) {
     translate([0, 0, center])
         rotate([90, 0, 0])
             linear_extrude(height = thickness, center = true)
                 difference() {
                     hull() {
-                        offset(r = wall) teardrop(hole);
-                        translate([-radius - wall / 2, -radius])
-                            square([2 * radius + wall, wall]);
+                        circle(d = diameter);
+                        translate([-base_width / 2, roof - center - overlap])
+                            square([base_width, overlap]);
                     }
-                    teardrop(hole);
+                    circle(d = hole);
                 }
 }
 
 // The open rim is at Z=0, sharing the phase of the thread on the neck.
 module dispenser_cap(outer, height, cavity, thread_diameter, pitch,
                      thread_depth, clearance, segments, steps, overlap,
-                     eyelet_center, eyelet_hole, eyelet_wall, eyelet_thickness) {
+                     eyelet_center, eyelet_hole, eyelet_diameter, eyelet_base_width, eyelet_thickness) {
     female_diameter = trapezoidal_thread_outer_diameter(thread_diameter, clearance);
     crest = female_diameter / 2;
     lip_bevel = 0.3;
@@ -45,6 +43,7 @@ module dispenser_cap(outer, height, cavity, thread_diameter, pitch,
                     translate([outer + grip_radius - grip_depth, 0, 1.2])
                         cylinder(r = grip_radius, h = height, $fn = 24);
         }
-        cap_eyelet(eyelet_center, eyelet_hole, eyelet_wall, eyelet_thickness);
+        cap_eyelet(eyelet_center, eyelet_hole, eyelet_diameter, eyelet_base_width,
+            eyelet_thickness, height, overlap);
     }
 }

@@ -13,12 +13,12 @@ part = "print"; // [print,body,cap,carabiner,assembled,exploded]
 
 /* [Bag Roll] */
 
-roll_diameter = 20;
+roll_diameter = 25;
 roll_length = 60;
 
-// Clearance on each side and across both ends of the roll.
-roll_radial_clearance = 0.4;
-roll_axial_clearance = 1.2;
+// Radial clearance per side and total axial clearance with the cap closed.
+roll_radial_clearance = 1.25;
+roll_axial_clearance = 2;
 bottom_thickness = 2.2;
 
 /* [Screw Cap] */
@@ -39,8 +39,10 @@ slot_end = 9;
 
 /* [Attachment Eyelet] */
 
-eyelet_hole = 8;
-eyelet_wall = 2.4;
+// Added to the hook tip diameter to size the hole.
+eyelet_clearance = 0.8;
+eyelet_diameter = 12.8;
+eyelet_base_width = 17;
 eyelet_thickness = 4.4;
 
 /* [S Hook] */
@@ -74,13 +76,16 @@ body_length = bottom_thickness + roll_length + roll_axial_clearance - thread_end
 cap_seat = body_length - thread_length;
 cap_cavity = thread_length + thread_end_clearance;
 cap_height = cap_cavity + cap_top;
-eyelet_center = cap_height + eyelet_hole / 2 + 0.8;
+eyelet_hole = hook_tip + eyelet_clearance;
+eyelet_center = cap_height + eyelet_diameter / 2 - 1.6;
 
 assert(thread_length >= 2 * thread_pitch, "The neck needs at least two turns of thread.");
 assert(thread_depth <= 0.32 * thread_pitch, "Increase the thread pitch for printable flanks.");
 assert(thread_clearance > 0 && cap_wall > 0.7,
     "Leave clearance for the thread and material around the cap grip.");
-assert(hook_tip < eyelet_hole, "The hook tips must pass through the eyelet.");
+assert(eyelet_clearance > 0, "Leave clearance for the hook tips to pass through the eyelet.");
+assert(eyelet_hole / 2 < eyelet_center - cap_height,
+    "Leave material between the eyelet hole and the cap roof.");
 
 module body() {
     dispenser_body(body_length, roll_radius, outer_radius, bottom_thickness,
@@ -91,7 +96,7 @@ module body() {
 module cap() {
     dispenser_cap(outer_radius, cap_height, cap_cavity, thread_diameter,
         thread_pitch, thread_depth, thread_clearance, thread_segments, thread_steps,
-        eps, eyelet_center, eyelet_hole, eyelet_wall, eyelet_thickness);
+        eps, eyelet_center, eyelet_hole, eyelet_diameter, eyelet_base_width, eyelet_thickness);
 }
 
 module clip() {

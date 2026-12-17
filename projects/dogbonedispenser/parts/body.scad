@@ -1,16 +1,13 @@
-use <../../../core/shapes.scad>
 use <../../../core/fasteners.scad>
 
 module dispensing_slot(length, width, end_diameter) {
-    slope = 1.2;
-    lower = -length / 2 + end_diameter / 2;
-    upper = length / 2 - end_diameter / 2 * sqrt(1 + slope * slope);
+    end_offset = (length - end_diameter) / 2;
 
-    assert(end_diameter >= width && upper > lower,
+    assert(end_diameter >= width && end_offset > 0,
         "The outlet needs room for its rounded ends.");
-    translate([0, lower]) teardrop(end_diameter, slope);
-    translate([0, upper]) teardrop(end_diameter, slope);
-    translate([-width / 2, lower]) square([width, upper - lower]);
+    translate([0, -end_offset]) circle(d = end_diameter);
+    translate([0, end_offset]) circle(d = end_diameter);
+    square([width, 2 * end_offset], center = true);
 }
 
 module dispenser_body(length, chamber, outer, base, thread_diameter, pitch,
