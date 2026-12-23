@@ -68,6 +68,13 @@ wire_back_extra = 0.8; // [0:0.2:1.6]
 // Espesor del puente antes de la transición hacia la mordaza corta.
 bridge_thickness = 12.5; // [8:0.5:14]
 
+/* [Personalización] */
+
+// Texto de hasta 8 caracteres. Déjalo vacío para ocultarlo.
+label_text = "Titán";
+// Sí: en relieve. No: grabado en la superficie.
+label_raised = true;
+
 /* [Hidden] */
 
 $fn = 72;
@@ -455,6 +462,31 @@ module collar() {
     }
 }
 
+module head_label() {
+    width = 22;
+    height = 8.5;
+    depth = 0.6;
+
+    assert(len(label_text) <= 8, "El texto del cabezal admite hasta 8 caracteres.");
+    if (label_text != "")
+        translate([5.5, 22, body_thickness-(label_raised ? epsilon : depth)])
+            linear_extrude(height=depth+epsilon)
+                // Las referencias fijan el tamaño mínimo antes de cada resize.
+                // El corte en Z=0 las elimina y conserva las proporciones de la fuente.
+                projection(cut=true)
+                    resize([width, 0, 0], auto=true)
+                        union() {
+                            resize([0, height, 0], auto=true)
+                                union() {
+                                    linear_extrude(height=1, center=true)
+                                        text(label_text, size=7, font="Russo One:style=Regular",
+                                            halign="center", valign="center");
+                                    translate([0, 0, 2]) cube([0.1, height, 0.1], center=true);
+                                }
+                            translate([0, 0, 2]) cube([width, 0.1, 0.1], center=true);
+                        }
+}
+
 module climbing_stick() {
     difference() {
         union() {
@@ -462,11 +494,13 @@ module climbing_stick() {
             short_jaw_body();
             carry_eye();
             collar();
+            if (label_raised) head_label();
         }
         along_pole()
             pole_recess(italian_diameter, italian_pitch, italian_depth,
                 italian_engagement+axial_clearance, italian_clearance, taper=italian_taper);
         eye_cut();
+        if (!label_raised) head_label();
     }
 }
 
