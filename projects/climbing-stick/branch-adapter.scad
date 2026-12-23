@@ -42,6 +42,11 @@ module branch_grip(bore_r, grip_r, insertion) {
 
 module m8_hardware_cut(nut_x, screw_z, boss_face, boss_half_width,
                        screw_diameter, nut_flats, nut_height, nut_clearance) {
+    slot_flats = nut_flats+nut_clearance;
+    slot_height = nut_height+nut_clearance;
+    entry_depth = 1.2;
+    entry_flare = 0.4;
+
     // El tornillo pasa por una sola pared. La tuerca se carga desde el costado.
     translate([0, 0, screw_z])
         rotate([0, 90, 0])
@@ -52,26 +57,37 @@ module m8_hardware_cut(nut_x, screw_z, boss_face, boss_half_width,
             cylinder(d1=screw_diameter, d2=screw_diameter+1.4, h=0.74, $fn=48);
 
     difference() {
-        hull()
-            for (y = [0, boss_half_width+0.04])
-                translate([nut_x, y, screw_z])
-                    rotate([0, 90, 0])
-                        rotate([0, 0, 30])
-                            cylinder(d=(nut_flats+nut_clearance)/cos(30),
-                                h=nut_height+nut_clearance, $fn=6);
+        union() {
+            hull()
+                for (y = [0, boss_half_width+0.04])
+                    translate([nut_x, y, screw_z])
+                        rotate([0, 90, 0])
+                            rotate([0, 0, 30])
+                                cylinder(d=slot_flats/cos(30), h=slot_height, $fn=6);
 
-        // Resalte de entrada que retiene la tuerca alojada al retirar el tornillo.
+            // Embocadura biselada para centrar la primera punta de la tuerca.
+            hull() {
+                translate([nut_x, boss_half_width-entry_depth, screw_z-slot_flats/2])
+                    cube([slot_height, 0.04, slot_flats]);
+                translate([nut_x-entry_flare, boss_half_width, screw_z-slot_flats/2-entry_flare])
+                    cube([slot_height+2*entry_flare, 0.04, slot_flats+2*entry_flare]);
+            }
+        }
+
+        // Resalte detrás del bisel: sirve de apoyo inicial y retiene la tuerca.
+        // Mantiene una interferencia nominal de solo 0,05 mm.
         translate([0, 0, screw_z-1.3])
             linear_extrude(height=2.6)
-                polygon([[nut_x-0.1,boss_half_width-3], [nut_x+0.55,boss_half_width-1.5],
-                         [nut_x-0.1,boss_half_width]]);
+                polygon([[nut_x-0.1,boss_half_width-4.5],
+                         [nut_x+nut_clearance+0.05,boss_half_width-3],
+                         [nut_x-0.1,boss_half_width-entry_depth]]);
     }
 }
 
 module branch_adapter(bore_diameter, outer_diameter, insertion, grip_relief, screw_z,
                       screw_diameter, nut_flats, nut_height, nut_clearance,
                       collar_diameter, italian_diameter, italian_pitch,
-                      italian_depth, italian_engagement, italian_taper) {
+                      italian_depth, italian_engagement, italian_taper, thread_phase=0) {
     grip_r = bore_diameter/2;
     bore_r = grip_r + grip_relief;
     outer_r = outer_diameter/2;
@@ -94,7 +110,8 @@ module branch_adapter(bore_diameter, outer_diameter, insertion, grip_relief, scr
             if (grip_relief > 0)
                 branch_grip(bore_r, grip_r, insertion);
             translate([0, 0, shoulder-overlap])
-                rotate([0, 0, -360*overlap/italian_pitch])
+                // Una fase positiva adelanta el ángulo final de apriete.
+                rotate([0, 0, thread_phase-360*overlap/italian_pitch])
                     pole_thread(italian_diameter+overlap*italian_taper, italian_pitch, italian_depth,
                         italian_engagement+overlap, tip=1.2,
                         diameter_drop=(italian_engagement+overlap)*italian_taper);

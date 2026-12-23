@@ -28,13 +28,16 @@ adapter_diameter = 38;
 branch_insertion = 48;
 grip_relief = 0.8;
 screw_offset = 27.5;
+// Adelanto angular del apriete del adaptador, en grados.
+adapter_thread_phase = 45; // [-180:1:180]
 
 /* [Herraje M8] */
 
 screw_hole_diameter = 8.6;
 nut_flats = 13;
 nut_height = 6.5;
-nut_clearance = 0.45;
+// Holgura total de la tuerca cautiva entre caras y en espesor.
+nut_clearance = 0.60; // [0.35:0.05:0.85]
 
 /* [Pomo M8] */
 
@@ -107,6 +110,7 @@ short_back = [-jaw_seat_extra_depth, 0];
 screw_head_flats = 13;
 screw_head_height = 5.3;
 knob_recess_depth = 4.6;
+label_depth = 0.6;
 
 // X va de la mordaza corta a la larga, Y sigue el eje del palo y Z mide el espesor.
 // Cada tramo del perfil es una recta [x,y] o una cúbica [control1,control2,fin].
@@ -462,15 +466,12 @@ module collar() {
     }
 }
 
-module head_label() {
-    width = 22;
-    height = 8.5;
-    depth = 0.6;
-
-    assert(len(label_text) <= 8, "El texto del cabezal admite hasta 8 caracteres.");
+// Texto en una cara local Z=0, con la normal exterior en +Z.
+module personalized_label(width, height) {
+    assert(len(label_text) <= 8, "El texto admite hasta 8 caracteres.");
     if (label_text != "")
-        translate([5.5, 22, body_thickness-(label_raised ? epsilon : depth)])
-            linear_extrude(height=depth+epsilon)
+        translate([0, 0, -(label_raised ? epsilon : label_depth)])
+            linear_extrude(height=label_depth+epsilon)
                 // Las referencias fijan el tamaño mínimo antes de cada resize.
                 // El corte en Z=0 las elimina y conserva las proporciones de la fuente.
                 projection(cut=true)
@@ -485,6 +486,15 @@ module head_label() {
                                 }
                             translate([0, 0, 2]) cube([width, 0.1, 0.1], center=true);
                         }
+}
+
+module head_label() {
+    translate([5.5, 22, body_thickness]) personalized_label(22, 8.5);
+}
+
+module knob_label() {
+    // Cara exterior cerrada, opuesta al alojamiento de la cabeza M8.
+    rotate([180, 0, 0]) personalized_label(knob_diameter-12, 9);
 }
 
 module climbing_stick() {
@@ -507,12 +517,19 @@ module climbing_stick() {
 module adapter() {
     branch_adapter(branch_diameter, adapter_diameter, branch_insertion, grip_relief, screw_offset,
         screw_hole_diameter, nut_flats, nut_height, nut_clearance, collar_diameter,
-        italian_diameter, italian_pitch, italian_depth, italian_engagement, italian_taper);
+        italian_diameter, italian_pitch, italian_depth, italian_engagement, italian_taper,
+        adapter_thread_phase);
 }
 
 module knob() {
-    m8_knob(knob_diameter, knob_height, screw_head_flats,
-        knob_recess_depth, knob_clearance, knob_retention);
+    difference() {
+        union() {
+            m8_knob(knob_diameter, knob_height, screw_head_flats,
+                knob_recess_depth, knob_clearance, knob_retention);
+            if (label_raised) knob_label();
+        }
+        if (!label_raised) knob_label();
+    }
 }
 
 assert(edge_radius >= 0 && 2*edge_radius < body_thickness);
@@ -533,7 +550,7 @@ if (part == "Cabezal") {
 } else if (part == "Adaptador") {
     adapter();
 } else if (part == "Pomo") {
-    knob();
+    translate([0, 0, label_raised && label_text != "" ? label_depth : 0]) knob();
 } else if (part == "Calibre") {
     italian_gauge(italian_diameter, italian_pitch, italian_depth,
         italian_engagement, italian_clearance, italian_taper);
