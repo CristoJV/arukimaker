@@ -56,31 +56,20 @@ module m8_hardware_cut(nut_x, screw_z, boss_face, boss_half_width,
         rotate([0, 90, 0])
             cylinder(d1=screw_diameter, d2=screw_diameter+1.4, h=0.74, $fn=48);
 
-    difference() {
-        union() {
-            hull()
-                for (y = [0, boss_half_width+0.04])
-                    translate([nut_x, y, screw_z])
-                        rotate([0, 90, 0])
-                            rotate([0, 0, 30])
-                                cylinder(d=slot_flats/cos(30), h=slot_height, $fn=6);
+    // Ranura deslizante. Las caras planas impiden que la tuerca gire al apretar.
+    hull()
+        for (y = [0, boss_half_width+0.04])
+            translate([nut_x, y, screw_z])
+                rotate([0, 90, 0])
+                    rotate([0, 0, 30])
+                        cylinder(d=slot_flats/cos(30), h=slot_height, $fn=6);
 
-            // Embocadura biselada para centrar la primera punta de la tuerca.
-            hull() {
-                translate([nut_x, boss_half_width-entry_depth, screw_z-slot_flats/2])
-                    cube([slot_height, 0.04, slot_flats]);
-                translate([nut_x-entry_flare, boss_half_width, screw_z-slot_flats/2-entry_flare])
-                    cube([slot_height+2*entry_flare, 0.04, slot_flats+2*entry_flare]);
-            }
-        }
-
-        // Resalte detrás del bisel: sirve de apoyo inicial y retiene la tuerca.
-        // Mantiene una interferencia nominal de solo 0,05 mm.
-        translate([0, 0, screw_z-1.3])
-            linear_extrude(height=2.6)
-                polygon([[nut_x-0.1,boss_half_width-4.5],
-                         [nut_x+nut_clearance+0.05,boss_half_width-3],
-                         [nut_x-0.1,boss_half_width-entry_depth]]);
+    // Embocadura biselada para centrar la primera punta de la tuerca.
+    hull() {
+        translate([nut_x, boss_half_width-entry_depth, screw_z-slot_flats/2])
+            cube([slot_height, 0.04, slot_flats]);
+        translate([nut_x-entry_flare, boss_half_width, screw_z-slot_flats/2-entry_flare])
+            cube([slot_height+2*entry_flare, 0.04, slot_flats+2*entry_flare]);
     }
 }
 
