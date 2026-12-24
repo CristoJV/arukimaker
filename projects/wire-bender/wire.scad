@@ -1,6 +1,6 @@
 /* [Wire dimensions] */
 
-wire_diameter = 1.5;
+wire_diameter = 2;
 wire_channel_width = 9;
 wire_leg_inside_width = 13;
 

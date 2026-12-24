@@ -2,7 +2,7 @@ use <main.scad>
 
 /* [Wire fit] */
 
-wire_diameter = 1.5;
+wire_diameter = 2;
 // Extra space between the straight legs and the opposing grip pads.
 mount_clearance = 0;
 

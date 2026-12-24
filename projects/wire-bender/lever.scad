@@ -7,7 +7,7 @@ pivot_clearance = 0.35; // [0:0.05:0.8]
 
 /* [Pusher] */
 
-wire_diameter = 1.5;
+wire_diameter = 2;
 pusher_pin_diameter = 5;
 pusher_pin_length = 30;
 pusher_socket_clearance = 0.25; // [0:0.05:0.8]

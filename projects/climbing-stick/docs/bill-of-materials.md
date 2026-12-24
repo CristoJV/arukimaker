@@ -8,9 +8,9 @@ For the branch adapter, order **one M8 × 30 mm hex-head screw, ISO 4017 (DIN 93
 
 | Buy | Quantity | Specification |
 | --- | ---: | --- |
-| Stainless steel spring wire | 1 m suggested | Ø1.50 mm, solid round wire. EN 10270-3 grade 1.4310, normal strength (NS), is the suggested starting material. |
+| Stainless steel spring wire | 1 m suggested | Ø2.00 mm, solid round wire. EN 10270-3 grade 1.4310, normal strength (NS), is the suggested starting material. |
 
-Cut a blank about **145 mm** long for each retainer. The developed length between the final cuts is **114.5 mm** with the default profile. One metre gives six blanks with wire left over for trial bends. Check springback and the fit on the head with the wire you buy. [Wire-bending instructions](wire-bending.md)
+Cut a blank about **146 mm** long for each retainer. The developed length between the final cuts is **115.8 mm** with the default profile. One metre gives six blanks with wire left over for trial bends. Check springback and the fit on the head with the wire you buy. [Wire-bending instructions](wire-bending.md)
 
 ## Six-pin base and removable bending lever
 
@@ -37,5 +37,5 @@ Use the carabiner you intend to handle for the final fit check and trimming.
 ## Shop tools to have on hand
 
 - One bench clamp for the jig's 12 mm side tab.
-- Smooth-jaw pliers and cutters rated for Ø1.5 mm stainless spring wire.
+- Smooth-jaw pliers and cutters rated for Ø2.0 mm stainless spring wire.
 - A 3 mm hex key for both M4 screws.

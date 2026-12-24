@@ -26,12 +26,12 @@ Los seis pasadores entran 20 mm en la base y sobresalen 10 mm. Uno hace de pivot
 
 | Material | Cantidad | Especificación |
 | --- | ---: | --- |
-| Alambre inoxidable para muelles | 1 m de partida | **Ø1,50 mm**, macizo y redondo. Se propone acero EN 10270-3, grado 1.4310, resistencia normal (NS). |
+| Alambre inoxidable para muelles | 1 m de partida | **Ø2,00 mm**, macizo y redondo. Se propone acero EN 10270-3, grado 1.4310, resistencia normal (NS). |
 
-Corta unos **145 mm** por retén. La longitud desarrollada entre los cortes finales es de **114,5 mm** con el perfil inicial. Con un metro salen seis tramos y queda material para probar la recuperación elástica. Comprueba el ajuste con el mosquetón que vayas a utilizar antes de hacer el recorte final. [Instrucciones de doblado](wire-bending.md)
+Corta unos **146 mm** por retén. La longitud desarrollada entre los cortes finales es de **115,8 mm** con el perfil inicial. Con un metro salen seis tramos y queda material para probar la recuperación elástica. Comprueba el ajuste con el mosquetón que vayas a utilizar antes de hacer el recorte final. [Secuencia de doblado ilustrada](../res/climbing-stick-wire-bender_es.svg) · [Instrucciones en inglés](wire-bending.md)
 
 ## Herramientas de taller
 
 - Un sargento para sujetar la pestaña de 12 mm de la base.
-- Alicates de mordazas lisas y un cortaalambres apto para alambre inoxidable de muelles de Ø1,5 mm.
+- Alicates de mordazas lisas y un cortaalambres apto para alambre inoxidable de muelles de Ø2,0 mm.
 - Una llave Allen de 3 mm para los dos tornillos M4.
