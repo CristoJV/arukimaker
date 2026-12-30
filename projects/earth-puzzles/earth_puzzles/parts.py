@@ -71,7 +71,7 @@ class Part:
     guide: tuple
     guide_radius: float
     label_side: str
-    fixed_area: float
+    omitted_area: float
     back_label: tuple | None = None
 
 
@@ -136,7 +136,7 @@ def plan_part(info, region, source, heights, base_top, pitch, fit, datum, frame)
     seat = round(datum - fit.depth, 6)
     top = np.where(mask, heights - seat, np.nan)
     bottom = np.where(mask, 0.0, np.nan)
-    # Detached fragments remain part of the fixed terrain.
+    # The support plane also covers detached fragments on the mainland.
     opening = source & ndimage.binary_dilation(mask, structure=np.ones((3, 3)),
                                               iterations=ceil(CLEARANCE / pitch) + 1)
     base_top[opening] = seat

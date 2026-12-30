@@ -15,7 +15,7 @@ from .terrain import seabed, terrain
 class Scale:
     layer_height_mm: float = 0.2
     vertical_resolution_m: float = 100
-    layers_per_stratum: int = 3
+    layers_per_stratum: int | None = 3
     base_mm: float = 3
     depth_resolution_m: float | None = None
     depth_layers_per_stratum: int | None = None
@@ -25,14 +25,26 @@ class Scale:
             if value is not None and (not isfinite(value) or value <= 0):
                 raise ValueError("All relief parameters must be finite and positive")
 
-    def layers(self, metres):
+    def layers(self, metres, mm_per_metre=None):
         if not np.isfinite(metres).all():
             raise ValueError("Non-finite terrain data")
         depth_step = self.depth_resolution_m or self.vertical_resolution_m
         depth_layers = self.depth_layers_per_stratum or self.layers_per_stratum
         above = np.floor(np.maximum(metres, 0) / self.vertical_resolution_m)
         below = np.floor(np.maximum(-metres, 0) / depth_step)
-        signed = above * self.layers_per_stratum - below * depth_layers
+        if self.layers_per_stratum is None:
+            if mm_per_metre is None:
+                raise ValueError("Proportional relief requires the projected map scale")
+            # Quantize the cumulative height, never the individual increment.
+            above = np.floor(above * self.vertical_resolution_m * mm_per_metre
+                             / self.layer_height_mm + 0.5)
+            if depth_layers is None:
+                below = np.floor(below * depth_step * mm_per_metre / self.layer_height_mm + 0.5)
+        else:
+            above = above * self.layers_per_stratum
+        if depth_layers is not None:
+            below = below * depth_layers
+        signed = above - below
         if signed.max() - signed.min() + self.base_layers > np.iinfo(np.int32).max:
             raise ValueError("Too many layers for the relief grid")
         return signed.astype(np.int32)
@@ -49,7 +61,7 @@ def grid(size, pitch, pieces):
     """Use one grid for all pieces. Zero is the sea outside any carrier."""
     if not isfinite(pitch) or pitch <= 0:
         raise ValueError("Grid pitch must be finite and positive")
-    count = max(2, ceil(size / pitch))
+    count = max(2, ceil(size / pitch - 1e-9))
     axis = (np.arange(count) + 0.5) * size / count
     ids = np.zeros((count, count), dtype=np.uint16)
     land = np.zeros_like(ids, dtype=bool)

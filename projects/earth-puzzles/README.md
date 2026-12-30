@@ -27,13 +27,14 @@ test seats before committing to the full base.
 
 Open [the relief preview](spain/output/relief.png) and
 [the boundary map](spain/output/map.svg) after generation. The default
-220 × 220 mm map uses 0.2 mm layers, three layers per 100 m of elevation
-or depth, and a 3 mm minimum solid base. The [short guide](spain/docs/guide.md)
+220 × 220 mm map uses 0.2 mm layers, 100 m strata, proportional elevation
+and depth, and a 3 mm minimum solid base. Use `python -m spain.scale` to
+calculate the ideal layer count or solve for a canvas size. The [short guide](spain/docs/guide.md)
 covers the controls, downloads and output files.
 
 ## Project layout
 
-- `earth_puzzles/` contains the shared Equal Earth projection, layout math
+- `earth_puzzles/` contains the shared Equal Earth projection, layout math,
   GISCO reader, terrain downloads, print-layer conversion, engraving,
   magnet placement, tile joints and mesh generation.
 - `spain/` defines the pieces, island placement and map preview.

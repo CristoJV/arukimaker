@@ -20,8 +20,52 @@ the `.cache/terrain/glo-30/` directory aside before running again.
 
 Open `spain/output/relief.png` for a shaded preview. The terminal and
 `relief.json` report the sampled maximum elevation and depth, the printed
-dimensions and the total height. The default 220 mm map gives 54.6 mm
-overall with the checked data.
+dimensions and the total height. The default 220 mm relief is 4.4 mm
+thick before the puzzle mounting allowance.
+
+## Match the horizontal and vertical scales
+
+Calculate the ideal layer count for a known canvas without generating terrain.
+
+```sh
+uv run --locked python -m spain.scale --size-mm 220 --layer-height-mm 0.2 --vertical-resolution-m 100
+```
+
+Equal Earth preserves area. The nominal scale uses the projected metres in
+the layout, so the local distance scale can vary with direction and latitude.
+For a frame with a scale of S mm per projected metre, a stratum of R metres
+spans S × R mm. Divide by the layer height to obtain the ideal layer count.
+
+At 220 mm, 100 m corresponds to 0.087772 layers on the main map and
+0.074862 in the Canary inset. The generator counts complete strata from
+sea level, then rounds the accumulated height or depth to the nearest
+whole layer. This keeps the rounding error within half a layer relative
+to the completed strata. For example, 600 m first reaches one 0.2 mm
+layer on the main map. Shallow terrain can print flat at this scale.
+
+To solve for the canvas instead, supply a whole number of layers and use
+`--size-mm auto` or `--canvas-mm auto`.
+
+```sh
+uv run --locked python -m spain.scale --size-mm auto --layer-height-mm 0.2 \
+  --vertical-resolution-m 100 --layers-per-stratum 3
+```
+
+The required canvas is 7,519.474 mm square for the main map. The inset
+uses its own proportional scale. The calculator reports the base tile
+count and does not build a raster or print files.
+
+Use the same arguments with `spain.generate` to generate the calculated
+canvas. For example, one layer per 500 m gives a 501.298 mm square.
+
+```sh
+uv run --locked python -m spain.generate --size-mm auto --vertical-resolution-m 500 --layers-per-stratum 1
+```
+
+Automatic canvas mode uses up to roughly 2,200 cells per side by default.
+Set `--pitch-mm` to override the spacing. The current generator accepts
+up to 5,000 cells per side. For STL export each removable piece must fit
+the bed individually, even when the base is tiled.
 
 ## Set print dimensions
 
@@ -33,7 +77,9 @@ uv run --locked python -m spain.generate --layer-height-mm 0.2 \
 - `--layer-height-mm` sets the printer layer thickness. Default 0.2 mm.
 - `--vertical-resolution-m` sets the metres per stratum. Default 100 m.
 - `--layers-per-stratum` sets the number of layers per complete stratum.
-  Default 3. With the default settings, 100 m produces 0.6 mm of relief.
+  The default is `auto`, which uses proportional relief. With a fixed
+  canvas, an explicit integer selects the original stepped mode. For
+  example, three layers per 100 m produce 0.6 mm of relief per stratum.
 - `--depth-resolution-m` and `--depth-layers-per-stratum` override the
   corresponding land settings for the seabed. Both inherit the land
   settings by default.
@@ -43,9 +89,7 @@ uv run --locked python -m spain.generate --layer-height-mm 0.2 \
 - `--pitch-mm` sets horizontal sample spacing. Default 0.2 mm. The actual
   spacing may be slightly smaller to fit a whole number of cells.
 
-The generator counts complete strata from sea level. At the default scale,
-99 m gives zero layers, 100 m gives three and 200 m gives six. The deepest
-point rests on the solid base. Sea level sits at the base thickness plus
+The deepest point rests on the solid base. Sea level sits at the base thickness plus
 the printed depth. The total is sea level plus the highest printed peak.
 
 ## Generate the boundary map alone
@@ -119,9 +163,10 @@ run `uv run --locked python -m spain.print_parts`. Use the files listed in
 the part names, dimensions, magnet and release locations, and the final
 assembled height. Coordinates refer to the upper left viewed from the front.
 
-- `stl/base.stl` contains the seabed and all neighboring land. The small
-  detached fragments of Spanish provinces remain in the base to avoid loose
-  slivers. The default map retains 75.16 mm² of these fragments.
+- `stl/base.stl` contains the seabed and all neighboring land. The
+  entire mainland seat is flat apart from the hardware. Detached fragments
+  outside the printable outlines are omitted from the relief. The default
+  map omits 75.16 mm² of these fragments.
 - `stl/ES*.stl` contains 50 provincial pieces and the two city squares.
   The Canary and Balearic carriers include their surrounding water.
 - `placement.svg` shows each magnet in red and each hollow guide in
@@ -131,8 +176,9 @@ assembled height. Coordinates refer to the upper left viewed from the front.
   de Tenerife with shorter walls.
 
 The default footprint leaves 0.2 mm of clearance per side. The print generator
-adds 0.4 mm of backing so that the deepest magnet pocket retains the full 3 mm
-minimum base. This gives an assembled height of 55 mm. For an exact 220 mm
+adds 3.8 mm of backing in proportional mode so that the deepest magnet
+pocket retains the full 3 mm minimum base. This gives an assembled height
+of 8.2 mm. For an exact 220 mm
 bed, check the slicer's usable area and disable external brims on the base.
 Use a smaller `--size-mm` if the printer reserves a border.
 

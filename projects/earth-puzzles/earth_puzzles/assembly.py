@@ -49,6 +49,14 @@ def plan(pieces, ids, heights, pitch, fit, minimum, removable, sea_level):
     layer = fit.layer
     regions = ndimage.find_objects(ids)
     base = heights.copy()
+    mainland_ids = [i for i, piece in enumerate(pieces, 1)
+                    if piece["code"] in removable and not piece["carrier"]]
+    mainland = np.isin(ids, mainland_ids)
+    # The base owns the entire mainland footprint, including fragments omitted
+    # from the printable outline and raster gaps enclosed by provincial borders.
+    inland_gaps = ndimage.binary_fill_holes(mainland) & (ids == 0)
+    mainland |= inland_gaps
+    base[mainland] = sea_level - fit.depth
     parts = []
     border = ceil(0.6 / pitch)
     edges = np.zeros_like(ids, dtype=bool)
@@ -72,7 +80,8 @@ def plan(pieces, ids, heights, pitch, fit, minimum, removable, sea_level):
             offset = tuple(slice(s.start - a.start, s.stop - a.start) for s, a in zip(region, area))
             outside = np.zeros_like(ids[area], dtype=bool)
             outside[offset] = source
-            rim = ndimage.binary_dilation(outside, iterations=border) & (ids[area] == 0)
+            rim = (ndimage.binary_dilation(outside, iterations=border)
+                   & (ids[area] == 0) & ~inland_gaps[area])
             base[area][rim] = np.maximum(base[area][rim], part.seat + fit.rim)
         parts.append(part)
     # Keep the requested solid thickness below the deepest magnet pocket.
@@ -101,6 +110,12 @@ def plan(pieces, ids, heights, pitch, fit, minimum, removable, sea_level):
         bottom[region][bitmap] = stepped(0.4, layer)
         available[region] = False
         part.back_label = region
+    # Only the recess and hollow guide may interrupt the mainland seat.
+    hardware = np.zeros_like(mainland)
+    for part in parts:
+        hardware[part.region] |= part.bottom > 0.4 + 1e-8
+    if not np.allclose(base[mainland & ~hardware], sea_level - fit.depth + extra, atol=1e-6):
+        raise ValueError("Non-flat mainland seat")
     return parts, base, bottom, extra
 
 
@@ -145,7 +160,7 @@ def build_meshes(output, pieces, relief, settings, tiles, bed_width, removable, 
             "guide_diameter_mm": 2 * part.guide_radius,
             "guide_socket_mm": 2 * (part.guide_radius + CLEARANCE),
             "release_mm": position(part, part.guide, pitch),
-            "fixed_fragment_area_mm2": round(part.fixed_area, 3),
+            "omitted_fragment_area_mm2": round(part.omitted_area, 3),
         })
         if part.label_side == "base":
             row, col = part.back_label

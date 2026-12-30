@@ -21,8 +21,14 @@ for the Canary inset. Include neighboring land and the coast inside both city
 squares. Convert elevation and depth into whole print layers and reserve a
 minimum solid base.
 
-**Checkpoint passed** — The 220 mm proof has 57 pieces and a shared sea
-level at 33 mm above the bottom. The highest sample is 3,641.1 m near
+**Checkpoint passed** — The 220 mm proof has 57 pieces. With proportional
+relief, the main frame uses 0.087772 layers per 100 m and the Canary inset
+uses 0.074862. The 0.2 mm layers give 0.6 mm of elevation and 0.8 mm of
+depth. The total relief is 4.4 mm with the 3 mm base. Solving for one
+layer per 500 m gives a 501.298 mm square. Three layers per 100 m require
+a 7,519.474 mm square.
+
+The original fixed-layer test used a shared sea level at 33 mm above the bottom. The highest sample is 3,641.1 m near
 Teide and the deepest is 5,079 m in the Atlantic. With three 0.2 mm layers
 per 100 m, the total is 3 mm of base plus 30 mm of depth and 21.6 mm of
 elevation. The 500 m test gave 13.4 mm overall with a 3.2 mm base.
@@ -50,8 +56,8 @@ EMODnet gives −54.2 m. At 36.1° N, 6.9° W, the values are −699 m and
 ## 3. Print and retention
 
 Print Spain as 50 provinces and two autonomous cities. Integrate the seabed
-and neighboring countries into the base. Keep detached fragments that
-cannot form a printable body in the fixed relief. Pair one base magnet
+and neighboring countries into the base. Omit detached fragments that
+cannot form a printable body and keep the exposed mainland seat flat. Pair one base magnet
 with a steel disc under each piece. Use a hollow locator and a coastal
 lip to resist sliding and rotation. Engrave names on the underside
 where space allows. Use rear release holes and butterfly keys for tiled bases.
@@ -62,8 +68,11 @@ single closed solids with positive volume. All 52 magnet pockets and
 52 steel recesses fit a 3 mm disc. The 52 hollow guides fit their sockets
 with at least 0.2 mm nominal clearance per side. The mainland uses one
 shared seat at 2.4 mm below sea level. The default 1.2 mm rim only raises
-exposed coast and carrier edges. The assembly measures 220 × 220 × 55 mm,
-including 0.4 mm of extra backing for the deepest magnet pocket.
+exposed coast and carrier edges. The proportional assembly measures 220 × 220 × 8.2 mm,
+including 3.8 mm of extra backing for the deepest magnet pocket. The
+exported base covers all 353,280 tested interior samples at the common
+seat height of 5.2 mm. The remaining mainland features are the magnet
+recesses and hollow guides.
 
 A 440 mm test at 0.4 mm pitch produced four closed 220 mm square tiles
 and a printable key for eight joints. The [bill of materials](bom.md)
