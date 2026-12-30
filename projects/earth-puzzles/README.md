@@ -8,29 +8,33 @@ Ceuta and Melilla have square carriers with their borders marked. Five
 surrounding pieces cover mainland Portugal, southern France, Andorra,
 Gibraltar and the visible part of North Africa.
 
-**Phase 1 is complete.** The tool produces a full-size SVG proof and coordinates
-in millimetres. Terrain, seabed relief, retention and printable meshes are
-planned in the [Spain roadmap](spain/docs/plan.md).
+**Phase 2 is complete.** The generator produces a full-size SVG, a shaded
+relief preview and a print-layer grid covering the land and seabed. The
+[Spain roadmap](spain/docs/plan.md) covers retention and printable meshes
+in phase 3.
 
 ## Quick start
 
 From this directory, with Python 3.11 or newer and uv installed, run
 
 ```sh
-uv run --locked python -m spain.map
+uv run --locked python -m spain.generate
 ```
 
-Open [the map](spain/output/map.svg) after generation. The default is a
-220 × 220 mm square. The [short guide](spain/docs/guide.md) covers scaling,
-downloads and the output files.
+Open [the relief preview](spain/output/relief.png) and
+[the boundary map](spain/output/map.svg) after generation. The default
+220 × 220 mm map uses 0.2 mm layers, three layers per 100 m of elevation
+or depth, and a 3 mm minimum solid base. The [short guide](spain/docs/guide.md)
+covers the controls, downloads and output files.
 
 ## Project layout
 
 - `earth_puzzles/` contains the shared Equal Earth projection, layout math
-  and GISCO reader.
+  GISCO reader, terrain downloads and print-layer conversion.
 - `spain/` defines the pieces, island placement and map preview.
 - `pyproject.toml` and `uv.lock` manage the common Python environment.
-  Shapely clips neighboring land to the map and the carrier edges.
+  Shapely handles boundaries, Rasterio reads Copernicus tiles and NumPy
+  processes the terrain grids.
 
 ## Boundary data
 

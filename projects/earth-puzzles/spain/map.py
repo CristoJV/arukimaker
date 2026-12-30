@@ -63,7 +63,7 @@ def canary_inset(west, east, size):
     seam = (gap_start + gap_end) / 2
     west.carrier = Box(inset.left, inset.top, seam, inset.bottom)
     east.carrier = Box(seam, inset.top, inset.right, inset.bottom)
-    return [west, east]
+    return [west, east], placement
 
 
 def city_carrier(code, land, size):
@@ -97,7 +97,8 @@ def layout(pieces, size):
             carrier = city_carrier(piece.code, land, size)
         result.append(Piece(piece.code, piece.name, land, carrier))
 
-    result.extend(canary_inset(by_code[WEST], by_code[EAST], size))
+    islands, inset = canary_inset(by_code[WEST], by_code[EAST], size)
+    result.extend(islands)
     carriers = [piece.carrier for piece in result if piece.carrier]
     for piece in result:
         for carrier in carriers:
@@ -114,7 +115,7 @@ def layout(pieces, size):
                 if city.code in CITIES:
                     city.context = clip(land, city.carrier)
         result.append(Piece(piece.code, piece.name, clip(land, frame, carriers)))
-    return result
+    return result, placement, inset
 
 
 def outline(polygons):
@@ -157,23 +158,33 @@ def write_svg(pieces, size, tiles):
     ElementTree(root).write(OUTPUT / "map.svg", encoding="utf-8")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def add_map_options(parser):
     parser.add_argument("--size-mm", type=float, default=220, help="Square map side in mm")
     parser.add_argument("--bed-mm", type=float, default=220, help="Usable square bed side in mm")
-    args = parser.parse_args()
-    try:
-        tiles = tile_count(args.size_mm, args.bed_mm)
-    except ValueError as error:
-        parser.error(str(error))
-    pieces = layout(load_pieces(), args.size_mm)
+
+
+def generate_map(size_mm, bed_mm):
+    tiles = tile_count(size_mm, bed_mm)
+    pieces, main, inset = layout(load_pieces(), size_mm)
     OUTPUT.mkdir(exist_ok=True)
-    write_svg(pieces, args.size_mm, tiles)
-    data = {"source": CREDIT, "size_mm": args.size_mm, "tiles_per_side": tiles,
+    write_svg(pieces, size_mm, tiles)
+    data = {"source": CREDIT, "size_mm": size_mm, "tiles_per_side": tiles,
+            "meridian": MERIDIAN, "main": asdict(main), "inset": asdict(inset),
             "pieces": [asdict(piece) for piece in pieces]}
     (OUTPUT / "map.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    print(f"{len(pieces)} pieces, {tiles} x {tiles} base tiles of {args.size_mm / tiles:g} mm")
+    print(f"{len(pieces)} pieces, {tiles} x {tiles} base tiles of {size_mm / tiles:g} mm")
     print(OUTPUT / "map.svg")
+    return pieces, main, inset
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_map_options(parser)
+    args = parser.parse_args()
+    try:
+        generate_map(args.size_mm, args.bed_mm)
+    except ValueError as error:
+        parser.error(str(error))
 
 
 if __name__ == "__main__":

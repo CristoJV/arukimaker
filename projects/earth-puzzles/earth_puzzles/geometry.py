@@ -86,3 +86,22 @@ def clip(polygons: list[Polygon], frame: Box, exclude: list[Box] | None = None) 
     land = union_all([Shape(polygon[0], polygon[1:]) for polygon in polygons])
     return [[list(ring.coords) for ring in (part.exterior, *part.interiors)]
             for part in get_parts(land.intersection(window)) if part.area > 0]
+
+
+def geographic(placement: Placement, x, y, meridian: float):
+    """Invert Equal Earth at arrays of map coordinates in millimetres."""
+    import numpy as np
+
+    radius = 6371007.1809
+    east = (x - placement.offset_x) / (radius * placement.scale)
+    north = (placement.offset_y - y) / (radius * placement.scale)
+    theta = north / 1.340264
+    for _ in range(5):
+        t2 = theta**2
+        t6 = t2**3
+        value = theta * (1.340264 - 0.081106 * t2 + 0.000893 * t6 + 0.003796 * t6 * t2)
+        derivative = 1.340264 - 3 * 0.081106 * t2 + 7 * 0.000893 * t6 + 9 * 0.003796 * t6 * t2
+        theta -= (value - north) / derivative
+    lon = meridian + np.degrees(east * 3 * derivative / (2 * sqrt(3) * np.cos(theta)))
+    lat = np.degrees(np.arcsin(2 * np.sin(theta) / sqrt(3)))
+    return lon, lat
