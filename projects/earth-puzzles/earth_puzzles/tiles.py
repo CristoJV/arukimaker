@@ -68,7 +68,8 @@ def side_joints(cells, tiles, pitch, depth_mm):
     # An undercut neck and a round head lock in the plane of the map.
     y, x = np.indices((2 * depth, depth)) + 0.5
     head = (x - 0.55 * depth)**2 + (y - depth)**2 <= (0.45 * depth)**2
-    tab = head | (abs(y - depth) <= 0.24 * depth)
+    neck = (x <= 0.55 * depth) & (abs(y - depth) <= 0.24 * depth)
+    tab = head | neck
     joints = []
     for horizontal in (False, True):
         labels = owner.T if horizontal else owner

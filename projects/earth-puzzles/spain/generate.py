@@ -72,7 +72,7 @@ def main():
         if args.stl and tiles > 1 and size / tiles + joint > args.bed_mm + 1e-8:
             raise ValueError("Reduce --size-mm to leave space for the lateral tabs")
         values, ids, land, factors, main, inset = build(size, args.bed_mm, pitch, args.stl, output)
-        layers = scale.layers(values, main.scale)
+        layers = scale.layers(values, main.scale, land=land)
     except (ValueError, OSError) as error:
         parser.error(str(error))
 
@@ -88,6 +88,7 @@ def main():
         "joint_mm": joint,
         "pitch_mm": size / values.shape[0],
         "scale_mode": "proportional" if proportional else "fixed",
+        "coast": {"land_min_layers": 0, "water_max_layers": -1},
         "frames": {
             name: {
                 "mm_per_metre": frame.scale,

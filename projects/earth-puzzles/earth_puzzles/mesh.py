@@ -21,7 +21,7 @@ class Solid:
         return solid
 
 
-def surface(pixels, pitch, reverse=False):
+def surface(pixels, pitch, reverse=False, shoreline=None):
     """Build flat cells with a narrow transition at changes of height.
 
     At each grid junction the four adjacent cells share one vertex on
@@ -53,7 +53,13 @@ def surface(pixels, pitch, reverse=False):
         vertices[v, 2] = corners[y, x, k]
     # At a boundary junction retain the highest surface for the top,
     # and the lowest for the underside.
-    vertices[start[(count == 1)], 2] = (low if reverse else high)[count == 1]
+    edge_height = low if reverse else high
+    if shoreline is not None:
+        # Where the shore meets the edge of a carrier, the corner is
+        # shared by land and water. Keep the transition on the boundary.
+        coastal_edge = (count == 1) & (low < shoreline) & (high > shoreline)
+        edge_height[coastal_edge] = shoreline
+    vertices[start[(count == 1)], 2] = edge_height[count == 1]
     del padded, corners, valid, low, high
     faces = []
 
@@ -75,13 +81,13 @@ def surface(pixels, pitch, reverse=False):
     return vertices, triangles, start.astype(np.uint32)
 
 
-def height_solid(top, bottom, pitch):
+def height_solid(top, bottom, pitch, shoreline=None):
     """Use NaN to mark cells outside an outline. Rows run from south to north."""
     top, bottom = np.asarray(top, dtype=np.float32), np.asarray(bottom, dtype=np.float32)
     inside = np.isfinite(top)
     if not np.array_equal(inside, np.isfinite(bottom)) or (top[inside] <= bottom[inside]).any():
         raise ValueError("Invalid column thickness or footprint")
-    upper, up_faces, up_ids = surface(top, pitch)
+    upper, up_faces, up_ids = surface(top, pitch, shoreline=shoreline)
     lower, down_faces, down_ids = surface(bottom, pitch, reverse=True)
     offset = len(upper)
     down_ids += offset

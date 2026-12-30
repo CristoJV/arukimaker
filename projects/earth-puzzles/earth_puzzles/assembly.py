@@ -6,15 +6,16 @@ import numpy as np
 from scipy import ndimage
 
 from .engraving import place_label
+from .fasteners import press_pin
 from .mesh import Solid, height_solid, write_stl
 from .tiles import add_keys, side_joints, joint_keepout
 from .parts import (Fit, plan_part, MAGNET_DIAMETER, MAGNET_THICKNESS,
-                    PLATE_THICKNESS, pocket_radius, BORE_RADIUS, CLEARANCE, stepped)
+                    LABEL_CLEARANCE_MM, pocket_radius, BORE_RADIUS, CLEARANCE, stepped)
 
 
-def export(path, top, bottom, pitch):
+def export(path, top, bottom, pitch, shoreline=None):
     """Check the closed solid, remove redundant coplanar faces and write STL."""
-    mesh = height_solid(top[::-1], bottom[::-1], pitch)
+    mesh = height_solid(top[::-1], bottom[::-1], pitch, shoreline=shoreline)
     solid = mesh.checked()
     del mesh
     if len(solid.decompose()) != 1:
@@ -122,17 +123,44 @@ def plan(pieces, ids, heights, pitch, fit, minimum, removable, sea_level, keepou
     return parts, base, bottom, extra
 
 
-def sample_seat(path, part, top, pitch, extra):
-    """Shorten the test block while retaining the real mating interface."""
-    row, col = part.region
-    border = ceil(2 / pitch)
-    area = (slice(max(0, row.start - border), row.stop + border),
-            slice(max(0, col.start - border), col.stop + border))
+def sample_seat(path, part, top, pitch, extra, fit):
+    """Keep the original centre spacing in a narrow strip with two round pads."""
+    start = np.array([s.start for s in part.region])
+    anchor = start + part.magnet
+    guide = start + part.guide
+    radius = ceil(3.8 / pitch)
+    lower = np.maximum(0, np.minimum(anchor, guide) - radius)
+    upper = np.maximum(anchor, guide) + radius + 1
+    area = tuple(slice(a, b) for a, b in zip(lower, upper))
     grid = top[area] - part.seat - extra
-    # Keep the actual sockets and release bore, with a low rim for testing.
-    sample = np.clip(grid, -2, 1.6) + 5
-    bottom = np.where(np.isfinite(sample), 0.0, np.nan)
-    return export(path, sample, bottom, pitch)
+    y, x = np.indices(grid.shape)
+    points = np.stack((y + lower[0], x + lower[1]), axis=-1)
+    vector = guide - anchor
+    t = np.clip((points - anchor) @ vector / (vector @ vector), 0, 1)
+    distance = np.linalg.norm(points - anchor - t[..., None] * vector, axis=-1) * pitch
+    a = np.linalg.norm(points - anchor, axis=-1) * pitch
+    b = np.linalg.norm(points - guide, axis=-1) * pitch
+    strip = (distance <= 2) | (a <= 3.8) | (b <= 3.8)
+    # Copy only the functional catch and locator, leaving the rest flush.
+    features = (a <= pocket_radius(pitch)) | (b <= part.guide_radius)
+    height = np.where(features, grid, 0) + fit.base_pocket + stepped(1.6, fit.layer)
+    upper = np.where(strip, height, np.nan)
+    bottom = np.where(np.isfinite(upper), 0.0, np.nan)
+    return export(path, upper, bottom, pitch)
+
+
+def joint_samples(output, owner, joint, pitch, depth, layer):
+    """Trim the actual first joint to a pair of small test coupons."""
+    row = round(joint["y_mm"] / pitch)
+    col = round(joint["x_mm"] / pitch)
+    half = ceil((depth + 4) / pitch)
+    area = owner[row - half:row + half, col - half:col + half]
+    samples = []
+    for index, name in ((joint["tab_tile"] - 1, "male"), (joint["tab_tile"], "female")):
+        upper = np.where(area == index, stepped(4, layer), np.nan)
+        bottom = np.where(np.isfinite(upper), 0.0, np.nan)
+        samples.append(export(output / f"test-joint-{name}.stl", upper, bottom, pitch))
+    return samples
 
 
 def build_meshes(output, pieces, relief, settings, tiles, bed_width, removable, test_codes, fit, joint_mm=0):
@@ -159,12 +187,14 @@ def build_meshes(output, pieces, relief, settings, tiles, bed_width, removable, 
     print(f"Pieces  Building {len(parts)} removable parts…", flush=True)
     for part in parts:
         path = output / f"{part.code}.stl"
-        record = export(path, part.top, part.bottom, pitch)
+        shoreline = settings["sea_level_mm"] - part.seat - layer / 2
+        record = export(path, part.top, part.bottom, pitch, shoreline=shoreline)
         record.update({
             "code": part.code,
             "name": part.name,
             "label": part.label_side,
             "label_angle_deg": part.label_angle,
+            "label_clearance_mm": round(part.label_margin, 3) if part.label_margin is not None else None,
             "seat_mm": round(part.seat + extra, 4),
             "magnets_mm": [position(part, part.magnet, pitch)],
             "guide_diameter_mm": 2 * part.guide_radius,
@@ -183,7 +213,7 @@ def build_meshes(output, pieces, relief, settings, tiles, bed_width, removable, 
                 raise ValueError(f"{part.name} guide crosses a tile joint")
         records.append(record)
     count = tiles * tiles
-    print(f"Base    Building {count} {'plate' if count == 1 else 'plates'} and {len(test_codes)} test seats…", flush=True)
+    print(f"Base    Building {count} {'plate' if count == 1 else 'plates'} and test parts…", flush=True)
     base = []
     width = len(top) // tiles
     bounds = ndimage.find_objects(owner + 1) if owner is not None else None
@@ -210,15 +240,26 @@ def build_meshes(output, pieces, relief, settings, tiles, bed_width, removable, 
     samples = []
     for part in parts:
         if part.code in test_codes:
-            sample = sample_seat(output / f"test-seat-{part.code}.stl", part, top, pitch, extra)
+            sample = sample_seat(output / f"test-seat-{part.code}.stl", part, top, pitch, extra, fit)
             samples.append(sample)
+    test_joints = joint_samples(output, owner, joints[0], pitch, joint_mm, layer) if owner is not None else []
+    pin = press_pin(fit, pitch)
+    pin_solid = pin.checked()
+    write_stl(output / "press-pin.stl", pin)
+    pin_info = {
+        "file": "press-pin.stl",
+        "size_mm": np.ptp(pin.vertices, axis=0).astype(float).round(3).tolist(),
+        "triangles": len(pin.faces),
+        "volume_cm3": round(pin_solid.volume() / 1000, 5),
+    }
     return {
         "pieces": records, "base": base, "key": key_info, "joints": joints,
+        "test_joints": test_joints, "pin": pin_info,
         "test_seats": samples,
         "pitch_mm": pitch,
         "joint_depth_mm": joint_mm if owner is not None else 0,
-        "magnets": len(parts), "steel_plates": len(parts),
-        "plate_diameter_mm": MAGNET_DIAMETER, "plate_thickness_mm": PLATE_THICKNESS,
+        "magnets": 2 * len(parts), "pins": len(parts),
+        "coast_step_mm": layer, "min_label_clearance_mm": LABEL_CLEARANCE_MM,
         "seat_depth_mm": round(fit.depth, 3), "rim_height_mm": round(fit.rim, 3),
         "release_diameter_mm": 2 * BORE_RADIUS,
         "guide_height_mm": round(fit.guide_height, 3),
@@ -227,7 +268,7 @@ def build_meshes(output, pieces, relief, settings, tiles, bed_width, removable, 
         "magnet_thickness_mm": MAGNET_THICKNESS,
         "pocket_diameter_mm": round(2 * pocket_radius(pitch), 3),
         "base_pocket_mm": round(fit.base_pocket, 3),
-        "piece_pocket_mm": round(fit.plate_pocket, 3),
+        "piece_pocket_mm": round(fit.piece_pocket, 3),
         "added_base_mm": round(extra, 3),
         "total_height_mm": round(settings["total_height_mm"] + extra, 3),
     }

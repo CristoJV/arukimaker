@@ -1,35 +1,23 @@
 # Spain puzzle bill of materials
 
-For one 220 × 220 mm puzzle with the default relief and a 0.4 mm nozzle.
-The 350 mm four-plate preset uses the same hardware. Its four base models
-total about 1,561 cm³ of solid geometry and the pieces about 216 cm³.
-The 680 mm four-plate preset also uses the same hardware. Its four base models
-total about 4,400 cm³ of solid geometry and its pieces about 592 cm³.
-Use the slicer estimate to size the larger filament order.
-The [assembly manifest](../output/assembly.json) lists the exact number of
-magnets for each build. Each removable part uses one magnet and one steel target.
+For the 350 mm four-plate preset with a 0.4 mm nozzle. The
+[assembly manifest](../output/four-175/assembly.json) lists the exact
+quantity for the generated set. Choose one fastening method per piece.
 
 | Item | Quantity to buy | Search specification | Budget listing |
 |---|---:|---|---|
-| Disc magnets | 100, one pack | Axially magnetized NdFeB N35, Ø3 mm × 2 mm thick, nickel plated, solid disc | [AliExpress](https://es.aliexpress.com/item/1005012252346548.html) |
-| Steel targets | 52, plus spares | Solid magnetic low-carbon steel discs, Ø3 mm × 0.5 mm thick, plain or zinc plated. A 3 mm punch and sheet offcuts are an alternative. | [AliExpress search](https://es.aliexpress.com/w/wholesale-3mm-iron-round-sheet-magnet.html) |
-| Blue PLA | One 1 kg spool | Standard PLA, 1.75 mm, blue, for the base | [AliExpress](https://es.aliexpress.com/item/1005002374895224.html) |
+| Disc magnets | 104, two packs of 100 | Axially magnetized NdFeB N35, Ø3 mm × 2 mm thick, nickel plated, solid disc | [AliExpress](https://es.aliexpress.com/item/1005012252346548.html) |
+| Printed pins | 52 copies of `press-pin.stl` | PLA or PETG, printed vertically with the split end down. Choose these instead of magnets. | Included STL |
+| Blue PLA | Check the slicer estimate | Standard PLA, 1.75 mm, blue, for the base | [AliExpress](https://es.aliexpress.com/item/1005002374895224.html) |
 | Light PLA | One 1 kg spool or existing stock | Standard PLA, 1.75 mm, ivory or sand, for the 52 pieces | [AliExpress](https://es.aliexpress.com/item/1005002374895224.html) |
 | Adhesive | One small kit | Two-part epoxy for plastic and nickel-plated metal, preferably with at least 5 minutes of working time | [AliExpress](https://es.aliexpress.com/item/1005009455521022.html) |
 | Release pin | One | Smooth 0.8 mm diameter rod, 60–80 mm long, rounded end. | [Amazon Spain search](https://www.amazon.es/s?k=varilla+laton+0.8+mm) |
 
-The default assembly uses **52 magnets and 52 steel discs**. The magnet
-sits in the base and the steel disc in the underside of the piece. No
-polarity matching is required. The guide carries the sideways load.
-Allow two extra magnets for the test seats and two extra targets if you
-print separate test pieces.
-
-**Target sourcing.** A verified exact-size disc listing was unavailable.
-Check the diameter, thickness and attraction to a magnet before buying.
-Avoid aluminum, brass and nonmagnetic 304 stainless steel. If you have
-a suitable metal punch, use a small offcut of 0.5 mm magnetic steel.
-Deburr both faces and check that each disc sits flat in its recess.
-A 30 × 40 mm offcut has room for 60 blanks on 4 mm centres.
+For magnetic assembly use **two Ø3 × 2 mm magnets per piece**, one in
+the base and one in the removable part. Use two extra magnets if you
+keep a separate test pair. With printed pins, use one pin per piece.
+The pins register the parts on a horizontal board. For a vertical
+display, use the magnets and check retention before mounting.
 
 The search cards showed €3.35 per 100 magnets, €9.19 for the filament
 listing and €2.84 for the fast-setting epoxy listing on 30 December 2026.

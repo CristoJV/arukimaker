@@ -25,7 +25,7 @@ class Scale:
             if value is not None and (not isfinite(value) or value <= 0):
                 raise ValueError("All relief parameters must be finite and positive")
 
-    def layers(self, metres, mm_per_metre=None):
+    def layers(self, metres, mm_per_metre=None, *, land=None):
         if not np.isfinite(metres).all():
             raise ValueError("Non-finite terrain data")
         depth_step = self.depth_resolution_m or self.vertical_resolution_m
@@ -45,6 +45,13 @@ class Scale:
         if depth_layers is not None:
             below = below * depth_layers
         signed = above - below
+        if land is not None:
+            # The geographic coast decides which side owns level zero.
+            # Shallow water must remain below it even when the seabed
+            # sample rounds to zero or falls on a mixed coastal pixel.
+            if land.shape != metres.shape:
+                raise ValueError("The land mask must match the terrain grid")
+            signed = np.where(land, np.maximum(signed, 0), np.minimum(signed, -1))
         if signed.max() - signed.min() + self.base_layers > np.iinfo(np.int32).max:
             raise ValueError("Too many layers for the relief grid")
         return signed.astype(np.int32)
@@ -124,6 +131,7 @@ def preview(path, metres, land, ids, layers):
     for channel, palette in enumerate(colors.T):
         rgb[:, :, channel] = np.interp(metres, levels, palette)
     rgb[land & (metres == 0)] = colors[3]
+    rgb[~land & (metres == 0)] = colors[2]
     dy, dx = np.gradient(layers.astype(np.float32))
     light = (1 + 0.3 * (dx + dy)) / np.sqrt(1 + 0.18 * (dx**2 + dy**2))
     rgb *= np.clip(0.65 + 0.35 * light, 0.48, 1.15)[..., None]

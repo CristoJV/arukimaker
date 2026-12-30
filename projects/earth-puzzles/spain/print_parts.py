@@ -14,7 +14,7 @@ from spain.placement import write_placement
 def add_fit_options(parser):
     parser.add_argument("--preset", choices=["four-175", "four-350"], help="Four plates for the 350 mm or 680 mm map")
     parser.add_argument("--joint-mm", type=float, help="Lateral tab depth in mm, zero for rear keys")
-    parser.add_argument("--seat-depth-mm", type=float, default=2.4,
+    parser.add_argument("--seat-depth-mm", type=float, default=4.0,
                         help="Seat depth below sea level or the lowest point of a carrier")
     parser.add_argument("--rim-height-mm", type=float, default=1.2,
                         help="Minimum lip above the seat at coasts and outer edges")
@@ -41,7 +41,7 @@ def export_parts(parser, args):
             removable = {p["code"] for p in data["pieces"] if p["code"].startswith("ES")}
             result = build_meshes(output / "stl", data["pieces"], relief, settings,
                                   data["tiles_per_side"], data.get("bed_mm", 220),
-                                  removable, {"ES630", "ES38"}, fit, joint)
+                                  removable, {"ES35"}, fit, joint)
     except (OSError, ValueError) as error:
         parser.error(str(error))
     (output / "assembly.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
@@ -50,7 +50,7 @@ def export_parts(parser, args):
     print(f"Height  {result['total_height_mm']:g} mm assembled  |  {width:g} mm max plate span")
     plates = len(result["base"])
     print(f"Parts   {len(result['pieces'])} pieces  |  {plates} {'plate' if plates == 1 else 'plates'}  |  "
-          f"{len(result['joints'])} joints  |  {result['magnets']} magnets + {result['steel_plates']} steel discs")
+          f"{len(result['joints'])} joints  |  {result['magnets']} magnets or {result['pins']} pins")
     print(f"Output  {output / 'stl'}")
 
 

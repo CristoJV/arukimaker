@@ -48,6 +48,16 @@ def labels(name, pixels):
             result[row:row + line.shape[0], x:x + line.shape[1]] = line
             row += line.shape[0] + pixels * 2
         yield result
+    if "/" in name:
+        # A line break can separate the two official names on narrow parts.
+        first, second = [lettering(word, pixels) for word in name.split("/")]
+        for offset in (0, 5 * pixels, -5 * pixels):
+            width = max(first.shape[1], second.shape[1]) + abs(offset)
+            result = np.zeros((first.shape[0] + pixels + second.shape[0], width), dtype=bool)
+            left, right = max(0, offset), max(0, -offset)
+            result[:first.shape[0], left:left + first.shape[1]] = first
+            result[-second.shape[0]:, right:right + second.shape[1]] = second
+            yield result
 
 
 def label_positions(available, name, pitch, centre, *, tight=False):

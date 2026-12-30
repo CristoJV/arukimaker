@@ -10,8 +10,8 @@ surrounding pieces cover mainland Portugal, southern France, Andorra,
 Gibraltar and the visible part of North Africa.
 
 **Phase 3 produces the printable set.** The base carries the seabed and
-neighboring land. Spain has 52 removable pieces with one magnet and one
-steel target per piece, engraved names and hollow release guides. See the [print guide](spain/docs/guide.md),
+neighboring land. Spain has 52 removable pieces with two magnets or one
+printed pin per piece, engraved names and hollow release guides. See the [print guide](spain/docs/guide.md),
 [materials list](spain/docs/bom.md) and [validation results](spain/docs/plan.md).
 
 ## Four interlocking plates
@@ -24,6 +24,8 @@ uv run --locked python -m spain.generate --preset four-175 --stl
 
 The 350 mm map has four 175 mm cores and 15 mm lateral tabs. The widest
 print spans 190 mm. Each 100 m of terrain corresponds to one 0.2 mm layer.
+The coastline follows the land mask. Shallow water sits one layer below sea level. The [test set](spain/output/four-175/tests-350mm.zip)
+contains Las Palmas, a narrow mounting strip, a press-fit pin and two joint samples.
 See the [placement diagram](spain/output/four-175/placement.svg) and
 [assembly manifest](spain/output/four-175/assembly.json). The [print guide](spain/docs/guide.md)
 covers the alternative 680 mm format and the assembly order.
@@ -37,8 +39,7 @@ uv run --locked python -m spain.generate --stl
 ```
 
 The generator exports the [STLs](spain/output/stl/), [placement chart](spain/output/placement.svg)
-and [assembly manifest](spain/output/assembly.json). Print the two small
-test seats before committing to the full base.
+and [assembly manifest](spain/output/assembly.json). Use the Las Palmas mounting strip to check fit before printing the full base.
 
 Open [the relief preview](spain/output/relief.png) and
 [the boundary map](spain/output/map.svg) after generation. The default

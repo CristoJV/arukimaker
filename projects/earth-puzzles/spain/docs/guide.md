@@ -87,6 +87,14 @@ uv run --locked python -m spain.generate --layer-height-mm 0.2 \
 - `--pitch-mm` sets horizontal sample spacing. Default 0.2 mm. The actual
   spacing may be slightly smaller to fit a whole number of cells.
 
+The geographic land mask sets the shoreline. Land retains level zero
+and water is at least one layer below it, even where a coastal sample
+rounds to zero. This separates the island outlines from their surrounding
+water. In the 100 m preset, a water cell from 0 to −100 m uses layer −1
+and land from 0 to just below 100 m uses layer 0. Deeper water retains
+the regular depth strata. The same rule applies in proportional mode,
+where the shallow-water step is a printability adjustment.
+
 The deepest point rests on the solid base. Sea level sits at the base thickness plus
 the printed depth. The total is sea level plus the highest printed peak.
 
@@ -169,30 +177,31 @@ assembled height. Coordinates refer to the upper left viewed from the front.
   The Canary and Balearic carriers include their surrounding water.
 - `placement.svg` shows each magnet in red and each hollow guide in
   white. The [bill of materials](bom.md) lists the hardware.
-- `stl/test-seat-ES630.stl` and `stl/test-seat-ES38.stl` are optional
-  test blocks. They reproduce the mating surfaces of Ceuta and Santa Cruz
-  de Tenerife with shorter walls.
+- `stl/test-seat-ES35.stl` is the narrow mounting strip for Las Palmas.
+- `stl/press-pin.stl` is the optional printed fastener. Print one per
+  piece if using pins. The two `stl/test-joint-*.stl` files test the
+  side joints on tiled maps.
 
 The 220 mm footprint leaves 0.2 mm of clearance per side. The print generator
-adds 3.8 mm of backing in proportional mode so that the deepest magnet
-pocket retains the full 3 mm minimum base. This gives an assembled height
-of 8.2 mm. For an exact 220 mm
-bed, check the slicer's usable area and disable external brims on the base.
-Use a smaller `--size-mm` if the printer reserves a border.
+adds backing as needed so that the deepest magnet pocket retains the full
+3 mm minimum base. For an exact 220 mm bed, check the slicer's usable area
+and disable external brims on the base. Use a smaller `--size-mm` if the
+printer reserves a border.
 
 ## Set the fit
 
-Use the existing relief to adjust the seat depth and outer lip.
+Use the existing relief to adjust the seat depth and outer lip. For older
+grids, regenerate the relief once with `spain.generate` to apply the coast
+rule before rebuilding the STLs.
 
 ```sh
-uv run --locked python -m spain.print_parts --seat-depth-mm 2.4 --rim-height-mm 1.2
+uv run --locked python -m spain.print_parts --seat-depth-mm 4.0 --rim-height-mm 1.2
 ```
 
 Both options also work with `spain.generate --stl`. The seat depth is
 measured below sea level for the mainland and below the lowest surface
 of each island or city carrier. It sets the thickness of the matching
-piece above its seat. The minimum is 2.4 mm to leave material above the
-guide socket. Mainland provinces share one open plane with no dividing ribs.
+piece above its seat. At 0.2 mm layer height the minimum is 4 mm to leave at least 1.2 mm above the deepest pocket. Mainland provinces share one open plane with no dividing ribs.
 
 The rim height sets the minimum rise above the seat at exposed coasts
 and the outside edges of the carriers. Existing higher terrain remains
@@ -202,28 +211,46 @@ added lip. Both heights round up to whole print layers.
 
 ## Test and assemble
 
-1. Print the two test blocks and their matching pieces first. Use the supplied
-   orientation, with the flat underside on the bed and the relief facing up.
-   Start with a 0.4 mm nozzle, 0.2 mm layers, three walls, 1.2 mm top and
-   bottom skins and 10–15% infill. Disable supports. The magnet recesses
-   bridge about 3.4 mm at 0.2 mm grid spacing. The lettering is two layers deep.
-2. Check the fit dry. Look for each name on the underside of the piece.
-   The manifest identifies any labels moved to the back of the base for
-   smaller maps. Check the lettering and remove any first-layer lip before gluing.
-3. Glue one Ø3 × 2 mm magnet into each 1.6 mm deep recess in the base.
-   Glue one Ø3 × 0.5 mm magnetic steel disc into the 1.2 mm deep recess
-   under the matching piece. The steel can face either pole. Use a thin,
-   even adhesive layer and let it cure. Keep the two contact faces clean.
-4. The magnet projects about 0.4 mm before adhesive. The combined recess
-   depth leaves 0.3 mm for adhesive and the working gap. The hollow guide
-   projects 1.2 mm into its 1.4 mm socket. It locates the piece against
-   rotation and carries sideways load. The guide is 2.4 mm across, or
-   2 mm in Ceuta. The bore is 1.2 mm across.
-5. Hold the samples vertically over a padded surface. Check that they remain
-   seated and can be pushed out from behind using a rounded 0.8 mm pin
-   through the guide. Verify the heaviest carrier before printing and
-   mounting the full set. Keep the back accessible and secure loose
-   magnets away from children.
+Use the [test package](../output/four-175/tests-350mm.zip) for the 350 mm
+preset. Print the finished `ES35.stl` piece and the narrow
+`test-seat-ES35.stl` strip. The strip preserves the actual distance
+between the catch and the hollow guide, with no surrounding landscape.
+Its volume is 0.84 cm³. It checks the fasteners and release hole.
+
+For the puzzle joint, print `test-joint-male.stl` and
+`test-joint-female.stl` separately. Lower the round head vertically into
+the socket. The coupons reproduce the full 15 mm tab and the 0.4 mm joint
+clearance. The rounded end has a narrower neck behind it.
+
+Start with a 0.4 mm nozzle, 0.2 mm layers, three walls, 1.2 mm top and
+bottom skins and 10–15% infill. Print the pieces and samples as supplied,
+with the underside on the bed. The 3.4 mm pockets and 0.4 mm engraving
+are designed to print without supports. Check for first-layer expansion.
+
+### Magnetic assembly
+
+1. Place a Ø3 × 2 mm axially magnetized disc in the 1.6 mm deep recess
+   in the base. The magnet projects about 0.4 mm before adhesive.
+2. Place the matching magnet in the 2.8 mm pocket under the piece.
+   Orient the exposed poles for attraction. Use one reference magnet
+   for all the base pockets and reverse the exposed pole on the pieces.
+3. Check seating before bonding with a thin film of epoxy. The two
+   recesses leave 0.4 mm for the bond lines and working gap. Allow the
+   adhesive to cure fully. Keep loose magnets away from children.
+
+### Printed pin
+
+Print `press-pin.stl` upright with the split end down and solid infill.
+Press the split end into the base. The larger end is 3.32 mm across
+at 0.2 mm grid spacing. Its tapered entry and slot allow compression.
+The 2.7 mm upper shaft slides into the 3.4 mm recess under the piece.
+Check the fit with the test strip before printing 52 pins. Actual grip
+depends on extrusion and material. The pin locates the part on a flat
+board. Use the magnetic option for vertical display.
+
+The hollow guide projects 1.2 mm into its 1.4 mm socket. It resists rotation.
+Use a rounded 0.8 mm pin through its 1.2 mm bore to release the part from
+behind. Test vertical retention over a padded surface before wall mounting.
 
 ## Four 175 mm plates
 
@@ -240,12 +267,12 @@ The mainland and Canary inset share a nominal scale of 1:3,580,702.
 The inset measures about 129.9 × 73.0 mm to preserve this scale. Each 100 m
 of height or depth gives one 0.2 mm layer. The vertical exaggeration is
 7.16× across both frames. The peak rises 7.2 mm and the deepest water
-reaches 10 mm below sea level. The assembled height is 23 mm, including
-the 3 mm base and 2.8 mm for the magnet recesses.
+reaches 10 mm below sea level. The assembled height is 24.6 mm, including
+the 3 mm base and 4.4 mm of backing to protect the deepest magnet pocket. The lettering has at least 1 mm clearance from the magnet recess.
 
 Turn the pieces over left to right with north at the top. All 52 names
 are engraved on the pieces. Gipuzkoa runs at −15° and the other 51 names
-are horizontal. The closest guide centre is 4.5 mm from an internal joint.
+are horizontal. The closest guide centre is 4.6 mm from an internal joint.
 
 ## Alternative 680 mm map
 
@@ -265,7 +292,7 @@ The placement diagram shows its actual path around the tabs.
 
 The preset uses 0.4 mm horizontal sampling and one 0.2 mm layer per 200 m.
 This gives 1.84× vertical exaggeration across both frames. The highest point rises 3.6 mm above sea level and the
-deepest ocean floor lies 5 mm below it. The entire assembly is 15 mm thick.
+deepest ocean floor lies 5 mm below it. The assembly height depends on the mounting allowance.
 The 3 mm discs sit in recesses widened for the coarser grid.
 
 Assemble the base flat with north up. The first number in each base filename

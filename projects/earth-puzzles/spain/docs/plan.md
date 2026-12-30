@@ -56,12 +56,12 @@ EMODnet gives −54.2 m. At 36.1° N, 6.9° W, the values are −699 m and
 
 Print Spain as 50 provinces and two autonomous cities. Integrate the seabed
 and neighboring countries into the base. Omit detached fragments that
-cannot form a printable body and keep the exposed mainland seat flat. Pair one base magnet
-with a steel disc under each piece. Use a hollow locator and a coastal
+cannot form a printable body and keep the exposed mainland seat flat. Use a pair of opposed disc magnets
+or a printed press-fit pin for each piece. Use a hollow locator and a coastal
 lip to resist sliding and rotation. Engrave names on the underside
 where space allows. Use rear release holes and butterfly keys for tiled bases.
 
-**Digital checkpoint passed** — The 220 mm set contains 52 removable
+**Earlier digital checkpoint** — The 220 mm set contains 52 removable
 pieces, one base and two test seats. All 55 binary STLs were read back as
 single closed solids with positive volume. All 52 magnet pockets and
 52 steel recesses fit a 3 mm disc. The 52 hollow guides fit their sockets
@@ -85,15 +85,17 @@ side joints have 0.4 mm nominal clearance. The closest guide centre lies
 The 200 m strata use a single 0.2 mm layer, giving 3.6 mm of elevation,
 5 mm of seabed depth and 15 mm of assembled height.
 
-**350 mm checkpoint** — The new four-plate map uses the same horizontal
-scale in both frames. Each 175 mm core has 15 mm tabs and the largest
-plate measures 190 × 190 mm. The 100 m strata use one 0.2 mm layer
-throughout, giving 7.2 mm of elevation, 10 mm of depth and 23 mm of
-assembled height. All 52 names are on the pieces with one diagonal
-engraving for Gipuzkoa. The 58 STL files include two test seats. The
-eight joints have 0.4 mm clearance and the closest guide centre is 4.5 mm
-from an internal joint.
+**350 mm checkpoint** — The four-plate map uses the same horizontal scale
+in both frames. Each 175 mm core has 15 mm tabs and the largest plate
+measures 190 × 190 mm. Each 100 m stratum uses one 0.2 mm layer. The
+finished assembly measures 24.6 mm. Land starts at level zero and the
+shallowest water is one layer below it. The coast follows the GISCO
+outline, with a 0.2 mm minimum step on the 350 mm map.
+The 52 names have at least 1 mm clearance from the magnet recesses.
+The eight joints have 0.4 mm clearance and the closest guide centre
+lies about 4.6 mm from an internal joint.
 
-**Physical checkpoint pending** — Print the Ceuta and Santa Cruz de Tenerife
-samples, check the fit and the engraving, and verify vertical retention and
-release before printing the full base. See the [print guide](guide.md).
+**Physical checkpoint pending** — Print the finished Las Palmas part
+and its narrow test strip, then the two rounded joint coupons. Test the
+magnetic pair and optional pin separately. Check vertical retention with
+the magnets and release before printing the full base. See the [print guide](guide.md).
