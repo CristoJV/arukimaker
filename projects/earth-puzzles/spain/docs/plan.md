@@ -49,12 +49,26 @@ EMODnet gives −54.2 m. At 36.1° N, 6.9° W, the values are −699 m and
 
 ## 3. Print and retention
 
-Prototype recessed magnets against steel targets under the pieces. Use the
-socket walls to carry vertical loads and provide an edge lift point. Size
-pockets from local thickness and test a small province and a heavy carrier.
-Test the city squares and a visible border mark at print resolution.
-Check Gibraltar and detached fragments for minimum printable width.
-Add interlocking base seams, fit allowances and printable meshes.
+Print Spain as 50 provinces and two autonomous cities. Integrate the seabed
+and neighboring countries into the base. Keep detached fragments that
+cannot form a printable body in the fixed relief. Pair one base magnet
+with a steel disc under each piece. Use a hollow locator and a coastal
+lip to resist sliding and rotation. Engrave names on the underside
+where space allows. Use rear release holes and butterfly keys for tiled bases.
 
-**Checkpoint** — Check watertightness, bed fit, assembly and removal. Verify
-vertical retention on a printed sample before releasing the full set.
+**Digital checkpoint passed** — The 220 mm set contains 52 removable
+pieces, one base and two test seats. All 55 binary STLs were read back as
+single closed solids with positive volume. All 52 magnet pockets and
+52 steel recesses fit a 3 mm disc. The 52 hollow guides fit their sockets
+with at least 0.2 mm nominal clearance per side. The mainland uses one
+shared seat at 2.4 mm below sea level. The default 1.2 mm rim only raises
+exposed coast and carrier edges. The assembly measures 220 × 220 × 55 mm,
+including 0.4 mm of extra backing for the deepest magnet pocket.
+
+A 440 mm test at 0.4 mm pitch produced four closed 220 mm square tiles
+and a printable key for eight joints. The [bill of materials](bom.md)
+covers the default map.
+
+**Physical checkpoint pending** — Print the Ceuta and Santa Cruz de Tenerife
+samples, check the fit and the engraving, and verify vertical retention and
+release before printing the full base. See the [print guide](guide.md).

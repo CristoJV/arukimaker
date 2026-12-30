@@ -3,16 +3,22 @@
 import argparse
 import json
 from dataclasses import asdict
+from math import ceil, isfinite
 
 import numpy as np
 
 from earth_puzzles.relief import Scale, grid, preview, sample
+from spain.print_parts import add_fit_options, export_parts
 from spain.map import CANARIES, MERIDIAN, OUTPUT, add_map_options, generate_map
 
 
 def build(size, bed, pitch):
     pieces, main, inset = generate_map(size, bed)
-    axis, ids, land = grid(size, pitch, pieces)
+    if not isfinite(pitch) or pitch <= 0:
+        raise ValueError("Grid pitch must be finite and positive")
+    tiles = ceil(size / bed)
+    cells = tiles * ceil(size / (tiles * pitch))
+    axis, ids, land = grid(size, size / cells, pieces)
     island_ids = [i for i, p in enumerate(pieces, 1) if p.code in CANARIES]
     islands = np.isin(ids, island_ids)
     values = np.empty(land.shape, dtype=np.float32)
@@ -33,6 +39,8 @@ def main():
     parser.add_argument("--base-mm", type=float, default=3, help="Minimum solid base thickness")
     parser.add_argument("--depth-resolution-m", type=float, help="Defaults to the land resolution")
     parser.add_argument("--depth-layers-per-stratum", type=int, help="Defaults to the land layer count")
+    parser.add_argument("--stl", action="store_true", help="Export printable parts and base")
+    add_fit_options(parser)
     args = parser.parse_args()
     try:
         scale = Scale(args.layer_height_mm, args.vertical_resolution_m,
@@ -69,7 +77,9 @@ def main():
     print(f"Maximum depth {-values.min():.1f} m ({summary['depth_mm']:g} mm)")
     print(f"Solid base {summary['base_mm']:g} mm")
     print(f"Sea level {summary['sea_level_mm']:g} mm above the bottom")
-    print(f"Total height {summary['total_height_mm']:g} mm")
+    print(f"Total relief height {summary['total_height_mm']:g} mm")
+    if args.stl:
+        export_parts(parser, args)
 
 
 if __name__ == "__main__":

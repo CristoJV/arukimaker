@@ -8,18 +8,22 @@ Ceuta and Melilla have square carriers with their borders marked. Five
 surrounding pieces cover mainland Portugal, southern France, Andorra,
 Gibraltar and the visible part of North Africa.
 
-**Phase 2 is complete.** The generator produces a full-size SVG, a shaded
-relief preview and a print-layer grid covering the land and seabed. The
-[Spain roadmap](spain/docs/plan.md) covers retention and printable meshes
-in phase 3.
+**Phase 3 produces the printable set.** The base carries the seabed and
+neighboring land. Spain has 52 removable pieces with one magnet and one
+steel target per piece, engraved names and hollow release guides. See the [print guide](spain/docs/guide.md),
+[materials list](spain/docs/bom.md) and [validation results](spain/docs/plan.md).
 
 ## Quick start
 
 From this directory, with Python 3.11 or newer and uv installed, run
 
 ```sh
-uv run --locked python -m spain.generate
+uv run --locked python -m spain.generate --stl
 ```
+
+The generator exports the [STLs](spain/output/stl/), [placement chart](spain/output/placement.svg)
+and [assembly manifest](spain/output/assembly.json). Print the two small
+test seats before committing to the full base.
 
 Open [the relief preview](spain/output/relief.png) and
 [the boundary map](spain/output/map.svg) after generation. The default
@@ -30,11 +34,13 @@ covers the controls, downloads and output files.
 ## Project layout
 
 - `earth_puzzles/` contains the shared Equal Earth projection, layout math
-  GISCO reader, terrain downloads and print-layer conversion.
+  GISCO reader, terrain downloads, print-layer conversion, engraving,
+  magnet placement, tile joints and mesh generation.
 - `spain/` defines the pieces, island placement and map preview.
 - `pyproject.toml` and `uv.lock` manage the common Python environment.
   Shapely handles boundaries, Rasterio reads Copernicus tiles and NumPy
-  processes the terrain grids.
+  processes the terrain grids. SciPy finds printable footprints and
+  Manifold3D checks and simplifies the meshes.
 
 ## Boundary data
 

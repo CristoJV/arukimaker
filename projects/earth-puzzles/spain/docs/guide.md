@@ -104,3 +104,89 @@ The cell centre determines the coast and piece. Nine samples per cell
 retain the highest land value or deepest seabed value. The resulting extrema
 depend on the grid and the source resolution. The Canary inset uses its own
 geographic placement and the same vertical scale as the rest of the map.
+
+## Export the print set
+
+Generate the map, relief and STL files together.
+
+```sh
+uv run --locked python -m spain.generate --stl
+```
+
+To reuse the current map and relief without downloading or sampling again,
+run `uv run --locked python -m spain.print_parts`. Use the files listed in
+`spain/output/assembly.json` for the current build. The manifest includes
+the part names, dimensions, magnet and release locations, and the final
+assembled height. Coordinates refer to the upper left viewed from the front.
+
+- `stl/base.stl` contains the seabed and all neighboring land. The small
+  detached fragments of Spanish provinces remain in the base to avoid loose
+  slivers. The default map retains 75.16 mm² of these fragments.
+- `stl/ES*.stl` contains 50 provincial pieces and the two city squares.
+  The Canary and Balearic carriers include their surrounding water.
+- `placement.svg` shows each magnet in red and each hollow guide in
+  white. The [bill of materials](bom.md) lists the hardware.
+- `stl/test-seat-ES630.stl` and `stl/test-seat-ES38.stl` are optional
+  test blocks. They reproduce the mating surfaces of Ceuta and Santa Cruz
+  de Tenerife with shorter walls.
+
+The default footprint leaves 0.2 mm of clearance per side. The print generator
+adds 0.4 mm of backing so that the deepest magnet pocket retains the full 3 mm
+minimum base. This gives an assembled height of 55 mm. For an exact 220 mm
+bed, check the slicer's usable area and disable external brims on the base.
+Use a smaller `--size-mm` if the printer reserves a border.
+
+## Set the fit
+
+Use the existing relief to adjust the seat depth and outer lip.
+
+```sh
+uv run --locked python -m spain.print_parts --seat-depth-mm 2.4 --rim-height-mm 1.2
+```
+
+Both options also work with `spain.generate --stl`. The seat depth is
+measured below sea level for the mainland and below the lowest surface
+of each island or city carrier. It sets the thickness of the matching
+piece above its seat. The minimum is 2.4 mm to leave material above the
+guide socket. Mainland provinces share one open plane with no dividing ribs.
+
+The rim height sets the minimum rise above the seat at exposed coasts
+and the outside edges of the carriers. Existing higher terrain remains
+in place. Where the carrier meets the map edge, a 0.6 mm strip forms
+the lip. Choose a value from zero to the seat depth. Zero disables the
+added lip. Both heights round up to whole print layers.
+
+## Test and assemble
+
+1. Print the two test blocks and their matching pieces first. Use the supplied
+   orientation, with the flat underside on the bed and the relief facing up.
+   Start with a 0.4 mm nozzle, 0.2 mm layers, three walls, 1.2 mm top and
+   bottom skins and 10–15% infill. Disable supports. The magnet recesses
+   bridge about 3.4 mm and the lettering is two layers deep.
+2. Check the fit dry. The names are engraved on the underside of 42 pieces.
+   The other ten names are on the reverse of the base near their release
+   holes. Check the lettering and remove any first-layer lip before gluing.
+3. Glue one Ø3 × 2 mm magnet into each 1.6 mm deep recess in the base.
+   Glue one Ø3 × 0.5 mm magnetic steel disc into the 1.2 mm deep recess
+   under the matching piece. The steel can face either pole. Use a thin,
+   even adhesive layer and let it cure. Keep the two contact faces clean.
+4. The magnet projects about 0.4 mm before adhesive. The combined recess
+   depth leaves 0.3 mm for adhesive and the working gap. The hollow guide
+   projects 1.2 mm into its 1.4 mm socket. It locates the piece against
+   rotation and carries sideways load. The guide is 2.4 mm across, or
+   2 mm in Ceuta. The bore is 1.2 mm across.
+5. Hold the samples vertically over a padded surface. Check that they remain
+   seated and can be pushed out from behind using a rounded 0.8 mm pin
+   through the guide. Verify the heaviest carrier before printing and
+   mounting the full set. Keep the back accessible and secure loose
+   magnets away from children.
+
+## Join larger bases
+
+For a 440 mm square on a 220 mm bed, use
+`uv run --locked python -m spain.generate --size-mm 440 --bed-mm 220 --pitch-mm 0.4 --stl`.
+The four tiles are numbered from the upper left by row and column. Print
+one copy of `key.stl` for each entry in `joints` in the manifest. The 2 × 2
+layout uses eight keys. Fit them into the matching recesses on the back
+while the tiles lie flat, then bond them in place. Check the magnet count
+for the new size before ordering hardware.

@@ -1,0 +1,189 @@
+"""Build and validate print meshes from an existing relief grid."""
+
+from math import ceil
+
+import numpy as np
+from scipy import ndimage
+
+from .engraving import place_label
+from .mesh import Solid, height_solid, write_stl
+from .tiles import add_keys
+from .parts import (Fit, plan_part, MAGNET_DIAMETER, MAGNET_THICKNESS,
+                    PLATE_THICKNESS, POCKET_RADIUS, BORE_RADIUS, CLEARANCE, stepped)
+
+
+def export(path, top, bottom, pitch):
+    """Check the closed solid, remove redundant coplanar faces and write STL."""
+    mesh = height_solid(top[::-1], bottom[::-1], pitch)
+    solid = mesh.checked()
+    del mesh
+    if len(solid.decompose()) != 1:
+        raise ValueError(f"{path.name} contains disconnected shells")
+    simplified = solid.simplify(0.0)
+    if abs(simplified.volume() - solid.volume()) > solid.volume() * 0.0001:
+        raise ValueError(f"Unexpected volume change in {path.name}")
+    del solid
+    result = simplified.to_mesh()
+    output = Solid(result.vert_properties.copy(), result.tri_verts.copy())
+    output.vertices[:, :2] -= output.vertices[:, :2].min(axis=0)
+    temporary = path.with_suffix(".stl.tmp")
+    write_stl(temporary, output)
+    temporary.replace(path)
+    return {
+        "file": path.name,
+        "triangles": len(output.faces),
+        "size_mm": np.ptp(output.vertices, axis=0).astype(float).round(3).tolist(),
+        "volume_cm3": round(simplified.volume() / 1000, 3),
+    }
+
+
+def position(part, point, pitch):
+    """Coordinates measured from the front upper-left corner of the map."""
+    y, x = point
+    y += part.region[0].start
+    x += part.region[1].start
+    return [round((x + 0.5) * pitch, 3), round((y + 0.5) * pitch, 3)]
+
+
+def plan(pieces, ids, heights, pitch, fit, minimum, removable, sea_level):
+    layer = fit.layer
+    regions = ndimage.find_objects(ids)
+    base = heights.copy()
+    parts = []
+    border = ceil(0.6 / pitch)
+    edges = np.zeros_like(ids, dtype=bool)
+    edges[:border] = edges[-border:] = True
+    edges[:, :border] = edges[:, -border:] = True
+    for i, info in enumerate(pieces, 1):
+        if info["code"] not in removable:
+            continue
+        if i > len(regions) or regions[i - 1] is None:
+            raise ValueError(f"Missing {info['name']} at this grid spacing")
+        region = regions[i - 1]
+        source = ids[region] == i
+        datum = heights[region][source].min() if info["carrier"] else sea_level
+        frame = edges[region] & source if info["carrier"] and fit.rim else np.zeros_like(source)
+        part = plan_part(info, region, source, heights[region], base[region], pitch, fit, datum, frame)
+        if fit.rim:
+            base[region][frame] = part.seat + fit.rim
+            # Only exposed sea cells can receive an added coastal lip.
+            # Neighboring Spanish footprints always share an open seam.
+            area = tuple(slice(max(0, s.start - border), s.stop + border) for s in region)
+            offset = tuple(slice(s.start - a.start, s.stop - a.start) for s, a in zip(region, area))
+            outside = np.zeros_like(ids[area], dtype=bool)
+            outside[offset] = source
+            rim = ndimage.binary_dilation(outside, iterations=border) & (ids[area] == 0)
+            base[area][rim] = np.maximum(base[area][rim], part.seat + fit.rim)
+        parts.append(part)
+    # Keep the requested solid thickness below the deepest magnet pocket.
+    extra = max(0, ceil((minimum - np.nanmin(base)) / layer - 1e-8)) * layer
+    base += extra
+    bottom = np.where(np.isfinite(base), 0.0, np.nan)
+    available = np.isfinite(base) & (base >= minimum + 0.4)
+    for part in parts:
+        # The bevel at a corner may reach into a diagonally adjacent cell.
+        # Check the whole one-cell neighborhood at the mating face.
+        floor = np.nan_to_num(base[part.region], nan=-1)
+        raised = floor > part.seat + extra + 1e-6
+        if np.any(raised & part.mask & (part.bottom < fit.guide_socket)):
+            raise ValueError(f"Guide interference at {part.name}")
+        floor[part.mask] = part.seat + extra
+        adjacent = ndimage.maximum_filter(floor, size=3)
+        if np.any(adjacent[part.mask] > part.seat + extra + 1e-6):
+            raise ValueError(f"Seat interference at {part.name}")
+        if part.label_side != "base":
+            continue
+        centre = np.array([s.start for s in part.region]) + part.guide
+        label = place_label(available, part.name, pitch, centre)
+        if not label:
+            raise ValueError(f"No space to engrave {part.name}")
+        region, bitmap = label
+        bottom[region][bitmap] = stepped(0.4, layer)
+        available[region] = False
+        part.back_label = region
+    return parts, base, bottom, extra
+
+
+def sample_seat(path, part, top, pitch, extra):
+    """Shorten the test block while retaining the real mating interface."""
+    row, col = part.region
+    border = ceil(2 / pitch)
+    area = (slice(max(0, row.start - border), row.stop + border),
+            slice(max(0, col.start - border), col.stop + border))
+    grid = top[area] - part.seat - extra
+    # Keep the actual sockets and release bore, with a low rim for testing.
+    sample = np.clip(grid, -2, 1.6) + 5
+    bottom = np.where(np.isfinite(sample), 0.0, np.nan)
+    return export(path, sample, bottom, pitch)
+
+
+def build_meshes(output, pieces, relief, settings, tiles, bed_width, removable, test_codes, fit):
+    pitch = settings["pitch_mm"]
+    layer = settings["settings"]["layer_height_mm"]
+    minimum = settings["base_mm"]
+    heights = relief["height_layers"].astype(np.float64) * layer
+    parts, top, bottom, extra = plan(pieces, relief["piece_ids"], heights, pitch, fit,
+                                     minimum, removable, settings["sea_level_mm"])
+    for part in parts:
+        extent = np.ptp(np.argwhere(part.mask), axis=0) + 1
+        if max(extent) * pitch > bed_width + 1e-6:
+            raise ValueError(f"{part.name} exceeds the tile width. Use a larger bed.")
+
+    key, joints = add_keys(top, bottom, tiles, pitch, layer, minimum)
+    output.mkdir(parents=True, exist_ok=True)
+    records = []
+    for part in parts:
+        path = output / f"{part.code}.stl"
+        print(f"Meshing {part.name}...", flush=True)
+        record = export(path, part.top, part.bottom, pitch)
+        record.update({
+            "code": part.code,
+            "name": part.name,
+            "label": part.label_side,
+            "seat_mm": round(part.seat + extra, 4),
+            "magnets_mm": [position(part, part.magnet, pitch)],
+            "guide_diameter_mm": 2 * part.guide_radius,
+            "guide_socket_mm": 2 * (part.guide_radius + CLEARANCE),
+            "release_mm": position(part, part.guide, pitch),
+            "fixed_fragment_area_mm2": round(part.fixed_area, 3),
+        })
+        if part.label_side == "base":
+            row, col = part.back_label
+            record["label_box_mm"] = [round(v * pitch, 3) for v in
+                                      (col.start, row.start, col.stop, row.stop)]
+        records.append(record)
+    print("Meshing base...", flush=True)
+    base = []
+    width = len(top) // tiles
+    for row in range(tiles):
+        for col in range(tiles):
+            area = (slice(row * width, (row + 1) * width), slice(col * width, (col + 1) * width))
+            name = "base.stl" if tiles == 1 else f"base-{row + 1}-{col + 1}.stl"
+            tile = export(output / name, top[area], bottom[area], pitch)
+            tile["origin_mm"] = [round(col * width * pitch, 3), round(row * width * pitch, 3)]
+            base.append(tile)
+    key_info = None
+    if key is not None:
+        key_info = export(output / "key.stl", key, np.where(np.isfinite(key), 0.0, np.nan), pitch)
+    samples = []
+    for part in parts:
+        if part.code in test_codes:
+            sample = sample_seat(output / f"test-seat-{part.code}.stl", part, top, pitch, extra)
+            samples.append(sample)
+    return {
+        "pieces": records, "base": base, "key": key_info, "joints": joints,
+        "test_seats": samples,
+        "magnets": len(parts), "steel_plates": len(parts),
+        "plate_diameter_mm": MAGNET_DIAMETER, "plate_thickness_mm": PLATE_THICKNESS,
+        "seat_depth_mm": round(fit.depth, 3), "rim_height_mm": round(fit.rim, 3),
+        "release_diameter_mm": 2 * BORE_RADIUS,
+        "guide_height_mm": round(fit.guide_height, 3),
+        "guide_socket_depth_mm": round(fit.guide_socket, 3),
+        "magnet_diameter_mm": MAGNET_DIAMETER,
+        "magnet_thickness_mm": MAGNET_THICKNESS,
+        "pocket_diameter_mm": 2 * POCKET_RADIUS,
+        "base_pocket_mm": round(fit.base_pocket, 3),
+        "piece_pocket_mm": round(fit.plate_pocket, 3),
+        "added_base_mm": round(extra, 3),
+        "total_height_mm": round(settings["total_height_mm"] + extra, 3),
+    }

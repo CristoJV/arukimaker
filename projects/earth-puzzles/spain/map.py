@@ -168,7 +168,7 @@ def generate_map(size_mm, bed_mm):
     pieces, main, inset = layout(load_pieces(), size_mm)
     OUTPUT.mkdir(exist_ok=True)
     write_svg(pieces, size_mm, tiles)
-    data = {"source": CREDIT, "size_mm": size_mm, "tiles_per_side": tiles,
+    data = {"source": CREDIT, "size_mm": size_mm, "bed_mm": bed_mm, "tiles_per_side": tiles,
             "meridian": MERIDIAN, "main": asdict(main), "inset": asdict(inset),
             "pieces": [asdict(piece) for piece in pieces]}
     (OUTPUT / "map.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
