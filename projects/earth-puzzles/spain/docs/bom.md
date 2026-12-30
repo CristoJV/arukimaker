@@ -1,6 +1,11 @@
 # Spain puzzle bill of materials
 
 For one 220 × 220 mm puzzle with the default relief and a 0.4 mm nozzle.
+The 350 mm four-plate preset uses the same hardware. Its four base models
+total about 1,561 cm³ of solid geometry and the pieces about 216 cm³.
+The 680 mm four-plate preset also uses the same hardware. Its four base models
+total about 4,400 cm³ of solid geometry and its pieces about 592 cm³.
+Use the slicer estimate to size the larger filament order.
 The [assembly manifest](../output/assembly.json) lists the exact number of
 magnets for each build. Each removable part uses one magnet and one steel target.
 

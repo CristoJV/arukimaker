@@ -36,8 +36,7 @@ the layout, so the local distance scale can vary with direction and latitude.
 For a frame with a scale of S mm per projected metre, a stratum of R metres
 spans S × R mm. Divide by the layer height to obtain the ideal layer count.
 
-At 220 mm, 100 m corresponds to 0.087772 layers on the main map and
-0.074862 in the Canary inset. The generator counts complete strata from
+At 220 mm, 100 m corresponds to 0.087772 layers throughout the map. The generator counts complete strata from
 sea level, then rounds the accumulated height or depth to the nearest
 whole layer. This keeps the rounding error within half a layer relative
 to the completed strata. For example, 600 m first reaches one 0.2 mm
@@ -51,8 +50,7 @@ uv run --locked python -m spain.scale --size-mm auto --layer-height-mm 0.2 \
   --vertical-resolution-m 100 --layers-per-stratum 3
 ```
 
-The required canvas is 7,519.474 mm square for the main map. The inset
-uses its own proportional scale. The calculator reports the base tile
+The required canvas is 7,519.474 mm square. Both frames share the same scale. The calculator reports the base tile
 count and does not build a raster or print files.
 
 Use the same arguments with `spain.generate` to generate the calculated
@@ -147,7 +145,7 @@ upper left. Use `numpy.load("spain/output/relief.npz")` to read them.
 The cell centre determines the coast and piece. Nine samples per cell
 retain the highest land value or deepest seabed value. The resulting extrema
 depend on the grid and the source resolution. The Canary inset uses its own
-geographic placement and the same vertical scale as the rest of the map.
+geographic placement and the same horizontal and vertical scales as the rest of the map.
 
 ## Export the print set
 
@@ -175,7 +173,7 @@ assembled height. Coordinates refer to the upper left viewed from the front.
   test blocks. They reproduce the mating surfaces of Ceuta and Santa Cruz
   de Tenerife with shorter walls.
 
-The default footprint leaves 0.2 mm of clearance per side. The print generator
+The 220 mm footprint leaves 0.2 mm of clearance per side. The print generator
 adds 3.8 mm of backing in proportional mode so that the deepest magnet
 pocket retains the full 3 mm minimum base. This gives an assembled height
 of 8.2 mm. For an exact 220 mm
@@ -208,10 +206,10 @@ added lip. Both heights round up to whole print layers.
    orientation, with the flat underside on the bed and the relief facing up.
    Start with a 0.4 mm nozzle, 0.2 mm layers, three walls, 1.2 mm top and
    bottom skins and 10–15% infill. Disable supports. The magnet recesses
-   bridge about 3.4 mm and the lettering is two layers deep.
-2. Check the fit dry. The names are engraved on the underside of 42 pieces.
-   The other ten names are on the reverse of the base near their release
-   holes. Check the lettering and remove any first-layer lip before gluing.
+   bridge about 3.4 mm at 0.2 mm grid spacing. The lettering is two layers deep.
+2. Check the fit dry. Look for each name on the underside of the piece.
+   The manifest identifies any labels moved to the back of the base for
+   smaller maps. Check the lettering and remove any first-layer lip before gluing.
 3. Glue one Ø3 × 2 mm magnet into each 1.6 mm deep recess in the base.
    Glue one Ø3 × 0.5 mm magnetic steel disc into the 1.2 mm deep recess
    under the matching piece. The steel can face either pole. Use a thin,
@@ -227,7 +225,68 @@ added lip. Both heights round up to whole print layers.
    mounting the full set. Keep the back accessible and secure loose
    magnets away from children.
 
-## Join larger bases
+## Four 175 mm plates
+
+```sh
+uv run --locked python -m spain.generate --preset four-175 --stl
+```
+
+The preset writes to `spain/output/four-175/`. The 350 × 350 mm map has
+four 175 mm cores with 15 mm tabs and 0.4 mm joint clearance. The largest
+plate spans 190 × 190 mm. For a different fit, reuse the relief with
+`uv run --locked python -m spain.print_parts --preset four-175`.
+
+The mainland and Canary inset share a nominal scale of 1:3,580,702.
+The inset measures about 129.9 × 73.0 mm to preserve this scale. Each 100 m
+of height or depth gives one 0.2 mm layer. The vertical exaggeration is
+7.16× across both frames. The peak rises 7.2 mm and the deepest water
+reaches 10 mm below sea level. The assembled height is 23 mm, including
+the 3 mm base and 2.8 mm for the magnet recesses.
+
+Turn the pieces over left to right with north at the top. All 52 names
+are engraved on the pieces. Gipuzkoa runs at −15° and the other 51 names
+are horizontal. The closest guide centre is 4.5 mm from an internal joint.
+
+## Alternative 680 mm map
+
+```sh
+uv run --locked python -m spain.generate --preset four-350 --stl
+```
+
+The preset writes to `spain/output/four-350/`. To rebuild only the STL set,
+use `uv run --locked python -m spain.print_parts --preset four-350`.
+
+The map spans 680 × 680 mm. Each of the four square cores is 340 mm wide.
+A 10 mm projection on each internal axis leaves the largest footprint
+at 350 × 350 mm. The bed must accommodate that footprint without an
+external brim. The four tiles have eight integral puzzle joints with
+0.4 mm clearance. The nominal seam runs through the centre of the map.
+The placement diagram shows its actual path around the tabs.
+
+The preset uses 0.4 mm horizontal sampling and one 0.2 mm layer per 200 m.
+This gives 1.84× vertical exaggeration across both frames. The highest point rises 3.6 mm above sea level and the
+deepest ocean floor lies 5 mm below it. The entire assembly is 15 mm thick.
+The 3 mm discs sit in recesses widened for the coarser grid.
+
+Assemble the base flat with north up. The first number in each base filename
+is the row, the second is the column. Lower the tiles vertically into place
+so the round heads engage the sockets. For vertical display, support the
+tiles together on a backing with rear access to the release holes. The
+joints constrain movement in the plane of the map.
+
+The label planner prefers horizontal
+text, including two lines when needed. It tries diagonal lettering only when
+the horizontal layout fails. The manifest records `label_angle_deg` and
+the tile containing each guide.
+
+For a 220 mm usable bed, four plates with 10 mm tabs allow a 420 mm map.
+
+```sh
+uv run --locked python -m spain.generate --size-mm 420 --bed-mm 220 --joint-mm 10 \
+  --pitch-mm 0.4 --vertical-resolution-m 200 --layers-per-stratum 1 --stl
+```
+
+## Alternative rear keys
 
 For a 440 mm square on a 220 mm bed, use
 `uv run --locked python -m spain.generate --size-mm 440 --bed-mm 220 --pitch-mm 0.4 --stl`.

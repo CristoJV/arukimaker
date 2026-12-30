@@ -14,8 +14,8 @@ from spain.map import CANARIES, MERIDIAN, OUTPUT, generate_map
 from spain.scale import add_scale_options, canvas_size
 
 
-def build(size, bed, pitch, printing):
-    pieces, main, inset = generate_map(size, bed)
+def build(size, bed, pitch, printing, output):
+    pieces, main, inset = generate_map(size, bed, output)
     if printing:
         for piece in pieces:
             if piece.carrier and max(piece.carrier.width, piece.carrier.height) > bed:
@@ -27,11 +27,10 @@ def build(size, bed, pitch, printing):
     island_ids = [i for i, p in enumerate(pieces, 1) if p.code in CANARIES]
     islands = np.isin(ids, island_ids)
     values = np.empty(land.shape, dtype=np.float32)
-    print("Sampling mainland and surrounding waters...", flush=True)
+    print("Terrain Sampling land and seabed…", flush=True)
     main_factor = sample(axis, land, main, MERIDIAN, ~islands, values)
-    print("Sampling Canary Islands and surrounding waters...", flush=True)
     inset_factor = sample(axis, land, inset, MERIDIAN, islands, values)
-    return values, ids, land, [main_factor, inset_factor], main, inset, islands
+    return values, ids, land, [main_factor, inset_factor], main, inset
 
 
 def main():
@@ -44,7 +43,15 @@ def main():
     parser.add_argument("--depth-layers-per-stratum", type=int, help="Override the seabed layer count")
     parser.add_argument("--stl", action="store_true", help="Export printable parts and base")
     add_fit_options(parser)
+    preset = parser.parse_known_args()[0].preset
+    if preset == "four-175":
+        parser.set_defaults(size_mm=350, bed_mm=190, pitch_mm=0.2, joint_mm=15,
+                            layers_per_stratum=1, vertical_resolution_m=100)
+    elif preset == "four-350":
+        parser.set_defaults(size_mm=680, bed_mm=350, pitch_mm=0.4, joint_mm=10,
+                            layers_per_stratum=1, vertical_resolution_m=200)
     args = parser.parse_args()
+    output = OUTPUT / args.preset if args.preset else OUTPUT
     try:
         size = canvas_size(args)
         proportional = args.size_mm == "auto" or args.layers_per_stratum is None
@@ -58,9 +65,14 @@ def main():
             raise ValueError("Grid pitch must be finite and positive")
         if size / pitch > 5000:
             raise ValueError("Grid exceeds 5000 cells per side. Increase --pitch-mm or use spain.scale.")
-        values, ids, land, factors, main, inset, islands = build(size, args.bed_mm, pitch, args.stl)
-        projected = np.where(islands, inset.scale, main.scale)
-        layers = scale.layers(values, projected)
+        joint = args.joint_mm or 0
+        if not isfinite(joint) or joint < 0:
+            raise ValueError("Joint depth must be finite and non-negative")
+        tiles = ceil(size / args.bed_mm)
+        if args.stl and tiles > 1 and size / tiles + joint > args.bed_mm + 1e-8:
+            raise ValueError("Reduce --size-mm to leave space for the lateral tabs")
+        values, ids, land, factors, main, inset = build(size, args.bed_mm, pitch, args.stl, output)
+        layers = scale.layers(values, main.scale)
     except (ValueError, OSError) as error:
         parser.error(str(error))
 
@@ -73,6 +85,7 @@ def main():
         },
         "settings": asdict(scale),
         "size_mm": size,
+        "joint_mm": joint,
         "pitch_mm": size / values.shape[0],
         "scale_mode": "proportional" if proportional else "fixed",
         "frames": {
@@ -92,18 +105,19 @@ def main():
         "sea_level_mm": scale.mm(sea_level),
         "total_height_mm": scale.mm(height.max()),
     }
-    np.savez_compressed(OUTPUT / "relief.npz", metres=values, land=land, piece_ids=ids,
+    np.savez_compressed(output / "relief.npz", metres=values, land=land, piece_ids=ids,
                         layers=layers, height_layers=height)
-    (OUTPUT / "relief.json").write_text(json.dumps(summary, indent=2) + "\n")
-    preview(OUTPUT / "relief.png", values, land, ids, layers)
-    print(f"Canvas {size:.3f} mm, grid pitch {summary['pitch_mm']:.4f} mm")
-    for name, frame in summary["frames"].items():
-        print(f"{name}: {frame['layers_per_stratum']:.6f} proportional layers per {scale.vertical_resolution_m:g} m")
-    print(f"Maximum elevation {values.max():.1f} m ({summary['elevation_mm']:g} mm)")
-    print(f"Maximum depth {-values.min():.1f} m ({summary['depth_mm']:g} mm)")
-    print(f"Solid base {summary['base_mm']:g} mm")
-    print(f"Sea level {summary['sea_level_mm']:g} mm above the bottom")
-    print(f"Total relief height {summary['total_height_mm']:g} mm")
+    (output / "relief.json").write_text(json.dumps(summary, indent=2) + "\n")
+    preview(output / "relief.png", values, land, ids, layers)
+    mode = "Proportional" if args.layers_per_stratum is None else (
+        f"{args.layers_per_stratum} {'layer' if args.layers_per_stratum == 1 else 'layers'}")
+    print(f"Relief  {mode} / {scale.vertical_resolution_m:g} m  |  "
+          f"{scale.layer_height_mm:g} mm layers  |  {summary['pitch_mm']:.3g} mm grid")
+    print(f"Range   +{values.max():,.0f} m → +{summary['elevation_mm']:g} mm  |  "
+          f"−{-values.min():,.0f} m → −{summary['depth_mm']:g} mm")
+    if not args.stl:
+        print(f"Height  {summary['total_height_mm']:g} mm including {summary['base_mm']:g} mm base")
+        print(f"Output  {output}")
     if args.stl:
         export_parts(parser, args)
 

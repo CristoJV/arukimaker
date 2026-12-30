@@ -22,8 +22,7 @@ squares. Convert elevation and depth into whole print layers and reserve a
 minimum solid base.
 
 **Checkpoint passed** — The 220 mm proof has 57 pieces. With proportional
-relief, the main frame uses 0.087772 layers per 100 m and the Canary inset
-uses 0.074862. The 0.2 mm layers give 0.6 mm of elevation and 0.8 mm of
+relief, both frames use 0.087772 layers per 100 m. The 0.2 mm layers give 0.6 mm of elevation and 0.8 mm of
 depth. The total relief is 4.4 mm with the 3 mm base. Solving for one
 layer per 500 m gives a 501.298 mm square. Three layers per 100 m require
 a 7,519.474 mm square.
@@ -77,6 +76,23 @@ recesses and hollow guides.
 A 440 mm test at 0.4 mm pitch produced four closed 220 mm square tiles
 and a printable key for eight joints. The [bill of materials](bom.md)
 covers the default map.
+
+**Earlier four-plate checkpoint** — The 680 mm map uses four 340 mm cores with
+10 mm integral tabs. The 58 STL files include four base tiles, 52 removable
+pieces and two test seats. The largest tile is 350 × 350 mm. The eight
+side joints have 0.4 mm nominal clearance. The closest guide centre lies
+4.6 mm from an internal seam. All 52 names fit horizontally on the parts.
+The 200 m strata use a single 0.2 mm layer, giving 3.6 mm of elevation,
+5 mm of seabed depth and 15 mm of assembled height.
+
+**350 mm checkpoint** — The new four-plate map uses the same horizontal
+scale in both frames. Each 175 mm core has 15 mm tabs and the largest
+plate measures 190 × 190 mm. The 100 m strata use one 0.2 mm layer
+throughout, giving 7.2 mm of elevation, 10 mm of depth and 23 mm of
+assembled height. All 52 names are on the pieces with one diagonal
+engraving for Gipuzkoa. The 58 STL files include two test seats. The
+eight joints have 0.4 mm clearance and the closest guide centre is 4.5 mm
+from an internal joint.
 
 **Physical checkpoint pending** — Print the Ceuta and Santa Cruz de Tenerife
 samples, check the fit and the engraving, and verify vertical retention and

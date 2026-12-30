@@ -7,9 +7,9 @@ from scipy import ndimage
 
 from .engraving import place_label
 from .mesh import Solid, height_solid, write_stl
-from .tiles import add_keys
+from .tiles import add_keys, side_joints, joint_keepout
 from .parts import (Fit, plan_part, MAGNET_DIAMETER, MAGNET_THICKNESS,
-                    PLATE_THICKNESS, POCKET_RADIUS, BORE_RADIUS, CLEARANCE, stepped)
+                    PLATE_THICKNESS, pocket_radius, BORE_RADIUS, CLEARANCE, stepped)
 
 
 def export(path, top, bottom, pitch):
@@ -45,7 +45,7 @@ def position(part, point, pitch):
     return [round((x + 0.5) * pitch, 3), round((y + 0.5) * pitch, 3)]
 
 
-def plan(pieces, ids, heights, pitch, fit, minimum, removable, sea_level):
+def plan(pieces, ids, heights, pitch, fit, minimum, removable, sea_level, keepout=None):
     layer = fit.layer
     regions = ndimage.find_objects(ids)
     base = heights.copy()
@@ -71,7 +71,8 @@ def plan(pieces, ids, heights, pitch, fit, minimum, removable, sea_level):
         source = ids[region] == i
         datum = heights[region][source].min() if info["carrier"] else sea_level
         frame = edges[region] & source if info["carrier"] and fit.rim else np.zeros_like(source)
-        part = plan_part(info, region, source, heights[region], base[region], pitch, fit, datum, frame)
+        blocked = keepout[region] if keepout is not None else None
+        part = plan_part(info, region, source, heights[region], base[region], pitch, fit, datum, frame, blocked)
         if fit.rim:
             base[region][frame] = part.seat + fit.rim
             # Only exposed sea cells can receive an added coastal lip.
@@ -89,6 +90,8 @@ def plan(pieces, ids, heights, pitch, fit, minimum, removable, sea_level):
     base += extra
     bottom = np.where(np.isfinite(base), 0.0, np.nan)
     available = np.isfinite(base) & (base >= minimum + 0.4)
+    if keepout is not None:
+        available &= ~keepout
     for part in parts:
         # The bevel at a corner may reach into a diagonally adjacent cell.
         # Check the whole one-cell neighborhood at the mating face.
@@ -106,7 +109,7 @@ def plan(pieces, ids, heights, pitch, fit, minimum, removable, sea_level):
         label = place_label(available, part.name, pitch, centre)
         if not label:
             raise ValueError(f"No space to engrave {part.name}")
-        region, bitmap = label
+        region, bitmap, part.label_angle = label
         bottom[region][bitmap] = stepped(0.4, layer)
         available[region] = False
         part.back_label = region
@@ -132,29 +135,36 @@ def sample_seat(path, part, top, pitch, extra):
     return export(path, sample, bottom, pitch)
 
 
-def build_meshes(output, pieces, relief, settings, tiles, bed_width, removable, test_codes, fit):
+def build_meshes(output, pieces, relief, settings, tiles, bed_width, removable, test_codes, fit, joint_mm=0):
     pitch = settings["pitch_mm"]
     layer = settings["settings"]["layer_height_mm"]
     minimum = settings["base_mm"]
     heights = relief["height_layers"].astype(np.float64) * layer
+    owner = None
+    if tiles > 1 and joint_mm:
+        owner, joints = side_joints(len(heights), tiles, pitch, joint_mm)
+    keepout = joint_keepout(owner, pitch)
     parts, top, bottom, extra = plan(pieces, relief["piece_ids"], heights, pitch, fit,
-                                     minimum, removable, settings["sea_level_mm"])
+                                     minimum, removable, settings["sea_level_mm"], keepout)
     for part in parts:
         extent = np.ptp(np.argwhere(part.mask), axis=0) + 1
         if max(extent) * pitch > bed_width + 1e-6:
             raise ValueError(f"{part.name} exceeds the tile width. Use a larger bed.")
 
-    key, joints = add_keys(top, bottom, tiles, pitch, layer, minimum)
+    key = None
+    if owner is None:
+        key, joints = add_keys(top, bottom, tiles, pitch, layer, minimum)
     output.mkdir(parents=True, exist_ok=True)
     records = []
+    print(f"Pieces  Building {len(parts)} removable parts…", flush=True)
     for part in parts:
         path = output / f"{part.code}.stl"
-        print(f"Meshing {part.name}...", flush=True)
         record = export(path, part.top, part.bottom, pitch)
         record.update({
             "code": part.code,
             "name": part.name,
             "label": part.label_side,
+            "label_angle_deg": part.label_angle,
             "seat_mm": round(part.seat + extra, 4),
             "magnets_mm": [position(part, part.magnet, pitch)],
             "guide_diameter_mm": 2 * part.guide_radius,
@@ -166,16 +176,33 @@ def build_meshes(output, pieces, relief, settings, tiles, bed_width, removable, 
             row, col = part.back_label
             record["label_box_mm"] = [round(v * pitch, 3) for v in
                                       (col.start, row.start, col.stop, row.stop)]
+        if owner is not None:
+            row, col = (s.start + v for s, v in zip(part.region, part.guide))
+            record["guide_tile"] = int(owner[row, col]) + 1
+            if keepout[row, col]:
+                raise ValueError(f"{part.name} guide crosses a tile joint")
         records.append(record)
-    print("Meshing base...", flush=True)
+    count = tiles * tiles
+    print(f"Base    Building {count} {'plate' if count == 1 else 'plates'} and {len(test_codes)} test seats…", flush=True)
     base = []
     width = len(top) // tiles
+    bounds = ndimage.find_objects(owner + 1) if owner is not None else None
     for row in range(tiles):
         for col in range(tiles):
             area = (slice(row * width, (row + 1) * width), slice(col * width, (col + 1) * width))
             name = "base.stl" if tiles == 1 else f"base-{row + 1}-{col + 1}.stl"
-            tile = export(output / name, top[area], bottom[area], pitch)
-            tile["origin_mm"] = [round(col * width * pitch, 3), round(row * width * pitch, 3)]
+            if owner is None:
+                upper, lower = top[area], bottom[area]
+            else:
+                index = row * tiles + col
+                area = bounds[index]
+                mask = owner[area] == index
+                upper = np.where(mask, top[area], np.nan)
+                lower = np.where(mask, bottom[area], np.nan)
+            tile = export(output / name, upper, lower, pitch)
+            tile["origin_mm"] = [round(s.start * pitch, 3) for s in reversed(area)]
+            if max(tile["size_mm"][:2]) > bed_width + 0.001:
+                raise ValueError(f"{name} including tabs exceeds the available bed")
             base.append(tile)
     key_info = None
     if key is not None:
@@ -188,6 +215,8 @@ def build_meshes(output, pieces, relief, settings, tiles, bed_width, removable, 
     return {
         "pieces": records, "base": base, "key": key_info, "joints": joints,
         "test_seats": samples,
+        "pitch_mm": pitch,
+        "joint_depth_mm": joint_mm if owner is not None else 0,
         "magnets": len(parts), "steel_plates": len(parts),
         "plate_diameter_mm": MAGNET_DIAMETER, "plate_thickness_mm": PLATE_THICKNESS,
         "seat_depth_mm": round(fit.depth, 3), "rim_height_mm": round(fit.rim, 3),
@@ -196,7 +225,7 @@ def build_meshes(output, pieces, relief, settings, tiles, bed_width, removable, 
         "guide_socket_depth_mm": round(fit.guide_socket, 3),
         "magnet_diameter_mm": MAGNET_DIAMETER,
         "magnet_thickness_mm": MAGNET_THICKNESS,
-        "pocket_diameter_mm": 2 * POCKET_RADIUS,
+        "pocket_diameter_mm": round(2 * pocket_radius(pitch), 3),
         "base_pocket_mm": round(fit.base_pocket, 3),
         "piece_pocket_mm": round(fit.plate_pocket, 3),
         "added_base_mm": round(extra, 3),

@@ -4,6 +4,7 @@ import unicodedata
 
 import numpy as np
 from scipy import ndimage
+from scipy.signal import fftconvolve
 
 # Five rows of three bits per capital. Each bit is at least one extrusion wide.
 GLYPHS = {
@@ -34,7 +35,7 @@ def lettering(text, pixels):
 
 
 def labels(name, pixels):
-    words = name.split()
+    words = name.replace("/", "/ ").split()
     yield lettering(name, pixels)
     if len(words) > 1:
         split = min(range(1, len(words)), key=lambda n: abs(len(" ".join(words[:n])) - len(" ".join(words[n:]))))
@@ -49,22 +50,36 @@ def labels(name, pixels):
         yield result
 
 
-def place_label(available, name, pitch, centre):
-    """Find the nearest clear rectangle, allowing a quarter turn on narrow pieces."""
-    pixels = int(np.ceil(0.4 / pitch))
+def label_positions(available, name, pitch, centre, *, tight=False):
+    """Prefer horizontal lettering when viewing the back with north at the top."""
     safe = ndimage.distance_transform_edt(available) * pitch >= 0.6
     integral = np.pad(safe.astype(np.int32), ((1, 0), (1, 0))).cumsum(0).cumsum(1)
-    for label in labels(name, pixels):
-        for bitmap in (label, np.rot90(label)):
-            # Reflect the artwork so it reads correctly when the part is flipped over.
-            bitmap = bitmap[:, ::-1]
-            h, w = bitmap.shape
-            if h > safe.shape[0] or w > safe.shape[1]:
-                continue
-            area = integral[h:, w:] - integral[:-h, w:] - integral[h:, :-w] + integral[:-h, :-w]
-            y, x = np.nonzero(area == h * w)
-            if len(x):
-                i = np.argmin((y + h / 2 - centre[0])**2 + (x + w / 2 - centre[1])**2)
-                region = (slice(y[i], y[i] + h), slice(x[i], x[i] + w))
-                return region, bitmap
-    return None
+    minimum = int(np.ceil(0.4 / pitch))
+    preferred = int(np.ceil(0.8 / pitch))
+    for angle in (0, 15, -15, 30, -30, 45, -45):
+        for pixels in range(preferred, minimum - 1, -1):
+            for label in labels(name, pixels):
+                bitmap = label if not angle else ndimage.rotate(
+                    label, angle, reshape=True, order=0, prefilter=False)
+                # Reflect the artwork so it reads correctly when the part is flipped over.
+                bitmap = bitmap[:, ::-1]
+                h, w = bitmap.shape
+                if h > safe.shape[0] or w > safe.shape[1]:
+                    continue
+                if tight:
+                    # At irregular edges only the engraved strokes need
+                    # clearance. Blank corners may extend into empty space.
+                    blocked = fftconvolve(~safe, bitmap[::-1, ::-1], mode="valid")
+                    y, x = np.nonzero(blocked < 0.5)
+                else:
+                    area = integral[h:, w:] - integral[:-h, w:] - integral[h:, :-w] + integral[:-h, :-w]
+                    y, x = np.nonzero(area == h * w)
+                if len(x):
+                    scores = (y + h / 2 - centre[0])**2 + (x + w / 2 - centre[1])**2
+                    for i in np.argsort(scores):
+                        region = (slice(y[i], y[i] + h), slice(x[i], x[i] + w))
+                        yield region, bitmap, angle
+
+
+def place_label(available, name, pitch, centre, *, tight=False):
+    return next(label_positions(available, name, pitch, centre, tight=tight), None)

@@ -50,10 +50,18 @@ def load_pieces():
     return sorted(pieces, key=lambda piece: piece.code)
 
 
-def canary_inset(west, east, size):
-    width = size * 0.32
+def canary_inset(west, east, size, scale):
+    # Translate the archipelago to the lower right at the mainland scale.
+    extent = bounds(west.land + east.land)
+    padding = size * 0.012
+    width = max(extent.width * scale + 2 * padding,
+                (extent.height * scale + 2 * padding) * 16 / 9)
     inset = Box(size - width, size - width * 9 / 16, size, size)
-    placement = Placement.fit(bounds(west.land + east.land), inset.pad(-size * 0.012))
+    placement = Placement(
+        scale,
+        (inset.left + inset.right - scale * (extent.left + extent.right)) / 2,
+        (inset.top + inset.bottom + scale * (extent.top + extent.bottom)) / 2,
+    )
     west = Piece(west.code, west.name, placement.apply(west.land))
     east = Piece(east.code, east.name, placement.apply(east.land))
     gap_start = bounds(west.land).right
@@ -97,7 +105,7 @@ def layout(pieces, size):
             carrier = city_carrier(piece.code, land, size)
         result.append(Piece(piece.code, piece.name, land, carrier))
 
-    islands, inset = canary_inset(by_code[WEST], by_code[EAST], size)
+    islands, inset = canary_inset(by_code[WEST], by_code[EAST], size, placement.scale)
     result.extend(islands)
     carriers = [piece.carrier for piece in result if piece.carrier]
     for piece in result:
@@ -127,7 +135,7 @@ def outline(polygons):
     return " ".join(paths)
 
 
-def write_svg(pieces, size, tiles):
+def write_svg(pieces, size, tiles, output=OUTPUT):
     root = Element("svg", xmlns="http://www.w3.org/2000/svg",
                    width=f"{size}mm", height=f"{size}mm", viewBox=f"0 0 {size} {size}")
     SubElement(root, "metadata").text = CREDIT
@@ -155,7 +163,7 @@ def write_svg(pieces, size, tiles):
         cut = size * index / tiles
         SubElement(root, "path", d=f"M{cut},0V{size} M0,{cut}H{size}", fill="none",
                    stroke="white", **{"stroke-dasharray": "2 1", "stroke-width": "0.25"})
-    ElementTree(root).write(OUTPUT / "map.svg", encoding="utf-8")
+    ElementTree(root).write(output / "map.svg", encoding="utf-8")
 
 
 def add_map_options(parser):
@@ -163,17 +171,16 @@ def add_map_options(parser):
     parser.add_argument("--bed-mm", type=float, default=220, help="Usable square bed side in mm")
 
 
-def generate_map(size_mm, bed_mm):
+def generate_map(size_mm, bed_mm, output=OUTPUT):
     tiles = tile_count(size_mm, bed_mm)
     pieces, main, inset = layout(load_pieces(), size_mm)
-    OUTPUT.mkdir(exist_ok=True)
-    write_svg(pieces, size_mm, tiles)
+    output.mkdir(parents=True, exist_ok=True)
+    write_svg(pieces, size_mm, tiles, output)
     data = {"source": CREDIT, "size_mm": size_mm, "bed_mm": bed_mm, "tiles_per_side": tiles,
             "meridian": MERIDIAN, "main": asdict(main), "inset": asdict(inset),
             "pieces": [asdict(piece) for piece in pieces]}
-    (OUTPUT / "map.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    print(f"{len(pieces)} pieces, {tiles} x {tiles} base tiles of {size_mm / tiles:g} mm")
-    print(OUTPUT / "map.svg")
+    (output / "map.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    print(f"Map     {size_mm:g} × {size_mm:g} mm  |  {tiles} × {tiles} tiles  |  1:{1000 / main.scale:,.0f}", flush=True)
     return pieces, main, inset
 
 

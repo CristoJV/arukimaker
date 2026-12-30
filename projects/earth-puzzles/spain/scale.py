@@ -53,15 +53,14 @@ def main():
     try:
         size = canvas_size(args)
         tiles = tile_count(size, args.bed_mm)
-        _, main, inset = layout(load_pieces(), size)
+        _, main, _ = layout(load_pieces(), size)
         print(f"Canvas {size:.3f} x {size:.3f} mm, {tiles} x {tiles} base tiles")
-        for label, placement in (("Main map", main), ("Canary inset", inset)):
-            scale = PrintScale(placement.scale, args.layer_height_mm, args.vertical_resolution_m)
-            print(f"{label} 1:{scale.denominator:,.0f}")
-            print(f"  {scale.layers_per_stratum:.6f} layers per {scale.stratum_m:g} m")
-            print(f"  One layer per {scale.metres_per_layer:.2f} m")
-            if args.layers_per_stratum and args.size_mm != "auto":
-                print(f"  Fixed layer exaggeration: {args.layers_per_stratum / scale.layers_per_stratum:.2f}x")
+        scale = PrintScale(main.scale, args.layer_height_mm, args.vertical_resolution_m)
+        print(f"Spain   1:{scale.denominator:,.0f} including the Canary Islands")
+        print(f"Relief  {scale.layers_per_stratum:.6f} proportional layers per {scale.stratum_m:g} m")
+        print(f"        One layer per {scale.metres_per_layer:.2f} m")
+        if args.layers_per_stratum and args.size_mm != "auto":
+            print(f"        Fixed layer exaggeration: {args.layers_per_stratum / scale.layers_per_stratum:.2f}×")
     except (OSError, ValueError) as error:
         parser.error(str(error))
 

@@ -4,6 +4,7 @@ Earth Puzzles turns geographic boundaries into a relief puzzle for 3D printing.
 The first map covers Spain in Equal Earth projection. Each mainland province
 has its own outline. The Balearic Islands share one blue carrier. The Canary
 Islands form two provincial pieces in a 16:9 inset at the lower right.
+The inset uses the same projected scale as mainland Spain.
 Ceuta and Melilla have square carriers with their borders marked. Five
 surrounding pieces cover mainland Portugal, southern France, Andorra,
 Gibraltar and the visible part of North Africa.
@@ -12,6 +13,20 @@ Gibraltar and the visible part of North Africa.
 neighboring land. Spain has 52 removable pieces with one magnet and one
 steel target per piece, engraved names and hollow release guides. See the [print guide](spain/docs/guide.md),
 [materials list](spain/docs/bom.md) and [validation results](spain/docs/plan.md).
+
+## Four interlocking plates
+
+From this directory, with Python 3.11 or newer and uv installed, run
+
+```sh
+uv run --locked python -m spain.generate --preset four-175 --stl
+```
+
+The 350 mm map has four 175 mm cores and 15 mm lateral tabs. The widest
+print spans 190 mm. Each 100 m of terrain corresponds to one 0.2 mm layer.
+See the [placement diagram](spain/output/four-175/placement.svg) and
+[assembly manifest](spain/output/four-175/assembly.json). The [print guide](spain/docs/guide.md)
+covers the alternative 680 mm format and the assembly order.
 
 ## Quick start
 
